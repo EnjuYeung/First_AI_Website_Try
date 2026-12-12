@@ -49,6 +49,11 @@ flowchart TD
 
 写入保证仍是**单个功能文件的原子替换与单进程串行协调**，并非跨文件数据库事务。部署应保持单后端实例写入同一数据目录。
 
+## 账期计算
+
+`shared/billingDate.js` 统一提供账期推算：`billingDatesBetween` 返回日期区间内的账单日，`countBillingDatesThrough` 统计截至某日的期数，二者直接按起始日锚点定位，不再从起始日逐期循环。
+概览与支出统计（`useDashboardStats`）、月度总结（`monthlySummary.js`）和累计费用（`subscriptionLifetime.ts`）共用这些函数，各自保留金额与状态口径。取消当天的账单日计入费用。
+
 ## 通知发送
 
 `reminders.js` 只负责续订筛选、月度统计、消息构造和调度；两类通知都使用 `notificationDelivery.js`。

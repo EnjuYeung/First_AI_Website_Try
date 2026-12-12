@@ -1,5 +1,5 @@
 import { convertToUSD } from '../../shared/currency.js';
-import { addBillingCycleYMD } from '../../shared/billingDate.js';
+import { billingDatesBetween } from '../../shared/billingDate.js';
 import { formatDateInTimeZone } from './dates.js';
 
 const FREQUENCY_LABELS = {
@@ -32,19 +32,11 @@ const billedAmountInPeriod = (subscription, period, rates) => {
   if (!subscription?.startDate) return 0;
   const cancellationEnd = subscription.cancelledAt || period.end;
   const effectiveEnd = cancellationEnd < period.end ? cancellationEnd : period.end;
-  let billingDate = subscription.startDate;
-  let total = 0;
-  for (let iteration = 0; iteration < 5000 && billingDate <= effectiveEnd; iteration += 1) {
-    if (billingDate >= period.start) {
-      const converted = convertToUSD(subscription.price, subscription.currency, rates);
-      if (converted === null) return null;
-      total += converted;
-    }
-    const next = addBillingCycleYMD(billingDate, subscription.frequency, subscription.startDate);
-    if (!next || next <= billingDate) break;
-    billingDate = next;
-  }
-  return total;
+  // A bill on the cancellation date still counts.
+  const bills = billingDatesBetween(subscription.startDate, subscription.frequency, period.start, effectiveEnd).length;
+  if (!bills) return 0;
+  const converted = convertToUSD(subscription.price, subscription.currency, rates);
+  return converted === null ? null : converted * bills;
 };
 
 export const buildMonthlySummary = (subscriptions, settings, period) => {

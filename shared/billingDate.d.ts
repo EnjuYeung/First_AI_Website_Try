@@ -25,3 +25,18 @@ export function rollForwardActiveSubscriptions<T extends {
   frequency?: string;
   startDate?: string;
 }>(subscriptions: T[], todayYmd: string): T[];
+
+/** Billing dates within [fromYmd, toYmd], both inclusive, in calendar order. */
+export function billingDatesBetween(
+  startYmd: string,
+  frequency: BillingFrequency,
+  fromYmd: string,
+  toYmd: string
+): string[];
+
+/** Number of billing dates from the start date through `toYmd`, inclusive. */
+export function countBillingDatesThrough(
+  startYmd: string,
+  frequency: BillingFrequency,
+  toYmd: string
+): number;

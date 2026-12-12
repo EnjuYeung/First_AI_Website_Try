@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 import {
   addBillingCycleYMD,
   advanceOverdueNextBillingDateYMD,
+  billingDatesBetween,
+  countBillingDatesThrough,
   calculateNextBillingDateYMD,
   rollForwardActiveSubscriptions,
 } from '../../shared/billingDate.js';
@@ -82,4 +84,28 @@ test('active overdue subscriptions roll forward and cancelled ones stay put', ()
   assert.equal(rolled[0].nextBillingDate, '2026-02-01');
   assert.equal(rolled[1].nextBillingDate, '2026-01-01');
   assert.equal(rolled[2].nextBillingDate, '2026-08-01');
+});
+
+test('billing dates in a range keep the month-end anchor across short months and leap years', () => {
+  assert.deepEqual(
+    billingDatesBetween('2026-01-31', 'Monthly', '2026-02-01', '2026-04-30'),
+    ['2026-02-28', '2026-03-31', '2026-04-30'],
+  );
+  assert.deepEqual(
+    billingDatesBetween('2024-02-29', 'Yearly', '2025-01-01', '2028-12-31'),
+    ['2025-02-28', '2026-02-28', '2027-02-28', '2028-02-29'],
+  );
+  // Ranges crossing a year boundary and ranges ending before the start date.
+  assert.deepEqual(
+    billingDatesBetween('2025-11-30', 'Quarterly', '2025-12-01', '2026-06-01'),
+    ['2026-02-28', '2026-05-30'],
+  );
+  assert.deepEqual(billingDatesBetween('2026-05-01', 'Monthly', '2026-01-01', '2026-04-30'), []);
+});
+
+test('billing date counts include a bill that falls on the end date', () => {
+  assert.equal(countBillingDatesThrough('2026-01-10', 'Monthly', '2026-03-10'), 3);
+  assert.equal(countBillingDatesThrough('2026-01-10', 'Monthly', '2026-03-09'), 2);
+  assert.equal(countBillingDatesThrough('2026-01-10', 'Monthly', '2026-01-09'), 0);
+  assert.equal(countBillingDatesThrough('2000-01-31', 'Monthly', '2026-12-12'), 323);
 });

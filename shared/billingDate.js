@@ -38,6 +38,54 @@ export const addBillingCycleYMD = (currentYmd, frequency, anchorYmd = currentYmd
   return formatYmdParts({ year, month, day });
 };
 
+/**
+ * The billing date `index` cycles after the start date (index 0 is the start
+ * date itself). The start day is the anchor: a month without that day uses its
+ * last day, and the following cycle returns to the anchor day.
+ */
+const billingDateAtIndex = (start, months, index) => {
+  const monthIndex = start.year * 12 + (start.month - 1) + index * months;
+  const year = Math.floor(monthIndex / 12);
+  const month = monthIndex - year * 12 + 1;
+  return formatYmdParts({ year, month, day: Math.min(start.day, daysInMonth(year, month)) });
+};
+
+/** Index of the first billing date on or after `ymd` (both already validated). */
+const firstIndexOnOrAfter = (start, months, startYmd, ymd) => {
+  if (ymd <= startYmd) return 0;
+  const target = parseYmdParts(ymd);
+  const monthDiff = (target.year * 12 + target.month) - (start.year * 12 + start.month);
+  const index = Math.floor(monthDiff / months);
+  // Cycle `index` falls in or before the target month; earlier cycles fall in earlier months.
+  return billingDateAtIndex(start, months, index) >= ymd ? index : index + 1;
+};
+
+const billingSeries = (startYmd, frequency) => {
+  const start = parseYmdParts(startYmd);
+  const months = FREQUENCY_MONTHS[frequency];
+  return start && months ? { start, months } : null;
+};
+
+/** Billing dates within [fromYmd, toYmd], both inclusive, in calendar order. */
+export const billingDatesBetween = (startYmd, frequency, fromYmd, toYmd) => {
+  const series = billingSeries(startYmd, frequency);
+  if (!series || !parseYmdParts(fromYmd) || !parseYmdParts(toYmd) || toYmd < fromYmd) return [];
+  const dates = [];
+  for (let index = firstIndexOnOrAfter(series.start, series.months, startYmd, fromYmd); ; index += 1) {
+    const date = billingDateAtIndex(series.start, series.months, index);
+    if (date > toYmd) return dates;
+    dates.push(date);
+  }
+};
+
+/** Number of billing dates from the start date through `toYmd`, inclusive. */
+export const countBillingDatesThrough = (startYmd, frequency, toYmd) => {
+  const series = billingSeries(startYmd, frequency);
+  if (!series || !parseYmdParts(toYmd) || toYmd < startYmd) return 0;
+  const index = firstIndexOnOrAfter(series.start, series.months, startYmd, toYmd);
+  return billingDateAtIndex(series.start, series.months, index) === toYmd ? index + 1 : index;
+};
+
 export const calculateNextBillingDateYMD = (startYmd, frequency, todayYmd) => {
   if (!parseYmdParts(startYmd) || !parseYmdParts(todayYmd) || !FREQUENCY_MONTHS[frequency]) {
     return '';

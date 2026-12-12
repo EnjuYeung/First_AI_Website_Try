@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import type { AppSettings, ServerClock, Subscription } from '../types';
 import type { RenewalRailEvent } from '../components/RenewalRail';
 import { formatLocalYMD, getTodayYMD, parseLocalYMD } from '../services/dateUtils';
-import { addBillingCycleYMD } from '../shared/billingDate.js';
+import { billingDatesBetween } from '../shared/billingDate.js';
 import { convertToUSD } from '../services/currency';
 
 export interface BillingEvent {
@@ -60,7 +60,10 @@ export const useDashboardStats = (
       monthlyEvents: [],
     };
 
-    const MAX_ITERATIONS = 5000;
+    // Bills before this day cannot affect the month, year or last-7-days figures.
+    const windowStartYmd = formatLocalYMD(last7DaysStart < yearStart ? last7DaysStart : yearStart);
+    const yearStartYmd = formatLocalYMD(yearStart);
+    const yearEndYmd = formatLocalYMD(yearEnd);
 
     for (const sub of subscriptions) {
       const isCancelled = sub.status === 'cancelled';
@@ -69,7 +72,6 @@ export const useDashboardStats = (
       if (!sub.startDate) continue;
 
       const usdCost = convertToUSD(sub.price, sub.currency, settings.exchangeRates);
-      if (usdCost === null) stats.unconvertedCount += 1;
       const persistedNextBilling = parseLocalYMD(sub.nextBillingDate);
       const hasPersistedNextBilling = Number.isFinite(persistedNextBilling.getTime());
       const loopEnd = new Date(Math.max(yearEnd.getTime(), next7DaysEnd.getTime()));
@@ -81,17 +83,15 @@ export const useDashboardStats = (
           actualEnd = cancelledDate;
       }
 
-      let currentDate = parseLocalYMD(sub.startDate);
-      if (Number.isNaN(currentDate.getTime())) continue;
-      let iterations = 0;
+      if (Number.isNaN(parseLocalYMD(sub.startDate).getTime())) continue;
+      const billingDates = billingDatesBetween(sub.startDate, sub.frequency, windowStartYmd, formatLocalYMD(actualEnd));
+      // Only a subscription billed in this calendar year is missing from the USD totals.
+      if (usdCost === null && billingDates.some((ymd) => ymd >= yearStartYmd && ymd <= yearEndYmd)) {
+        stats.unconvertedCount += 1;
+      }
 
-      while (currentDate <= actualEnd) {
-        iterations += 1;
-        if (iterations > MAX_ITERATIONS) {
-          console.warn(`[Dashboard] Max iterations exceeded for sub: ${sub.name}`);
-          break;
-        }
-
+      for (const ymd of billingDates) {
+        const currentDate = parseLocalYMD(ymd);
         const date = new Date(currentDate);
         const isOverduePersistedDay =
           !isCancelled &&
@@ -127,14 +127,6 @@ export const useDashboardStats = (
         if (currentDate >= last7DaysStart && currentDate <= today && !isOverduePersistedDay) {
           stats.recentPayments.push({ sub, date, cost: sub.price });
         }
-
-        const nextYmd = addBillingCycleYMD(
-          formatLocalYMD(currentDate),
-          sub.frequency,
-          sub.startDate
-        );
-        if (!nextYmd) break;
-        currentDate = parseLocalYMD(nextYmd);
       }
 
       if (!isCancelled && hasPersistedNextBilling && persistedNextBilling <= next7DaysEnd) {

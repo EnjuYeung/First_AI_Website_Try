@@ -1,7 +1,5 @@
-import { addBillingCycleYMD, type BillingFrequency } from '../shared/billingDate.js';
+import { countBillingDatesThrough, type BillingFrequency } from '../shared/billingDate.js';
 import { Frequency, type Subscription } from '../types';
-
-const MAX_BILLED_PERIODS = 12_000;
 
 const isBillingFrequency = (value: string): value is BillingFrequency =>
   value === Frequency.MONTHLY ||
@@ -25,16 +23,7 @@ export const countBilledPeriods = (
     if (cancelledAt && cancelledAt < endDate) endDate = cancelledAt;
   }
   if (startDate > endDate) return 0;
-
-  let billingDate = startDate;
-  let periods = 0;
-  while (billingDate <= endDate && periods < MAX_BILLED_PERIODS) {
-    periods += 1;
-    const next = addBillingCycleYMD(billingDate, frequency, startDate);
-    if (!next || next <= billingDate) break;
-    billingDate = next;
-  }
-  return periods;
+  return countBillingDatesThrough(startDate, frequency, endDate);
 };
 
 export const getSubscriptionLifetime = (
