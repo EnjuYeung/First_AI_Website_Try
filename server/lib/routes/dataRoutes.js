@@ -2,6 +2,7 @@ import fs from 'fs/promises';
 import path from 'path';
 import { createIconUpload } from '../iconUpload.js';
 import {
+  MAX_SUBSCRIPTIONS,
   validateSubscriptions,
 } from '../../../shared/dataSchema.js';
 import { formatDateInTimeZone } from '../dates.js';
@@ -63,7 +64,9 @@ export const registerDataRoutes = ({
     return !inUse;
   };
   const expectedRevision = (req) => {
-    const raw = String(req.get('if-match') || '').replace(/^W\//, '').replaceAll('"', '');
+    const raw = String(req.get('if-match') || '').trim().replace(/^W\//, '').replaceAll('"', '');
+    // A missing or empty precondition must reach the 428 branch, not become revision 0.
+    if (!/^\d+$/.test(raw)) return null;
     const revision = Number(raw);
     return Number.isInteger(revision) && revision >= 0 ? revision : null;
   };
@@ -119,6 +122,11 @@ export const registerDataRoutes = ({
         const conflict = new Error('duplicate_subscription_id');
         conflict.statusCode = 409;
         throw conflict;
+      }
+      if (subscriptions.length >= MAX_SUBSCRIPTIONS) {
+        const full = new Error('too_many_subscriptions');
+        full.statusCode = 400;
+        throw full;
       }
       return [...subscriptions, subscription];
     });

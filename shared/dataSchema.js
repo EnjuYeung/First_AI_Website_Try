@@ -42,9 +42,11 @@ const isValidYmd = (value, allowEmpty = false) => {
   );
 };
 
+export const MAX_SUBSCRIPTIONS = 5000;
+
 export const validateSubscriptions = (subscriptions) => {
   if (!Array.isArray(subscriptions)) return 'subscriptions_must_be_array';
-  if (subscriptions.length > 5000) return 'too_many_subscriptions';
+  if (subscriptions.length > MAX_SUBSCRIPTIONS) return 'too_many_subscriptions';
   const ids = new Set();
   for (const sub of subscriptions) {
     if (!isPlainObject(sub)) return 'invalid_subscription';
