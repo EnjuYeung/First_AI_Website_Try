@@ -64,6 +64,8 @@ flowchart TD
 
 领域差异通过 `canClaim`、`findExisting`、记录内容和 `send` 回调传入；查重条件与账单统计不放入通用发送器。
 
+防重独立于通知历史的可见性。阻止重发的记录在其账单日（月度总结为次月 1 日）过去前不受 90 天保留期限制；用户删除或清空历史时，这些记录只标记 `hiddenAt` 并从接口响应中隐藏，防重结束后由保留规则清除。明确失败的记录直接删除。
+
 ## 设置所有权
 
 | 类型 | 内容 | 写入路径 |
@@ -109,5 +111,6 @@ revision: number
 - `server/test/storageArchitecture.test.js`：迁移中断恢复、已有文件优先、写入冲突、缓存隔离。
 - `server/test/userDataLifecycle.test.js`：同一时间快照、推进账期后更新反馈、保留期及幂等性。
 - `server/test/notificationDelivery.test.js`：两类通知的并发领取、发送前落盘失败、超时和完成结果落盘失败。
+- `server/test/duplicateGuard.test.js`：长提前期提醒越过 90 天保留期、删除历史后不重发、隐藏记录不进入接口响应。
 - `server/test/settingsPolicy.test.js`：嵌套补丁、只读字段保护、公开状态与私有凭据边界。
 - `test/settingsOwnership.test.ts` 与 `test/reviewRegressions.test.tsx`：客户端发送边界、连续补丁、过期专用响应及既有并发回归。

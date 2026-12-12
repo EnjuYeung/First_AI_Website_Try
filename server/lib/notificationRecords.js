@@ -39,6 +39,44 @@ export const isBlockingDeliveryAttempt = (record) =>
   record?.status === 'success' ||
   ['attempting', 'delivered', 'unknown'].includes(record?.details?.deliveryState);
 
+const firstDayOfNextMonth = (periodKey) => {
+  const match = /^(\d{4})-(\d{2})$/.exec(String(periodKey || ''));
+  if (!match) return '';
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  if (month < 1 || month > 12) return '';
+  const next = month === 12 ? { year: year + 1, month: 1 } : { year, month: month + 1 };
+  return `${String(next.year).padStart(4, '0')}-${String(next.month).padStart(2, '0')}-01`;
+};
+
+/** Last calendar day on which a record can still prevent a repeat send. */
+const duplicateGuardLastDay = (record) => {
+  if (record?.type === 'renewal_reminder') return String(record.details?.date || '');
+  // Monthly summaries for a period are only sent on the first day of the next month.
+  if (record?.type === 'monthly_summary') return firstDayOfNextMonth(record.details?.periodKey);
+  return '';
+};
+
+/** A blocking record whose billing date (or summary send day) has not passed yet. */
+export const isActiveDuplicateGuard = (record, today) => {
+  const lastDay = duplicateGuardLastDay(record);
+  return Boolean(lastDay && today && lastDay >= today) && isBlockingDeliveryAttempt(record);
+};
+
+/**
+ * Removes records from the visible history. A record that is still an active
+ * duplicate guard is hidden instead, so deleting history never triggers a resend.
+ */
+export const dismissNotifications = (notifications, shouldDismiss, { today, nowMs }) =>
+  (notifications || []).flatMap((record) => {
+    if (!shouldDismiss(record)) return [record];
+    if (!isActiveDuplicateGuard(record, today)) return [];
+    return [record.hiddenAt ? record : { ...record, hiddenAt: nowMs }];
+  });
+
+export const visibleNotifications = (notifications) =>
+  (Array.isArray(notifications) ? notifications : []).filter((record) => !record?.hiddenAt);
+
 export const findRenewalAttempt = (notifications, subscription, channel, subscriptions) => {
   const nameCount = sameNameCount(subscriptions, subscription.name);
   return (notifications || []).find(

@@ -35,6 +35,7 @@ export const deliverNotificationAttempt = async ({
         recordId = existing.id;
         existing.status = 'failed';
         existing.timestamp = record.timestamp;
+        delete existing.hiddenAt;
         existing.details = { ...existing.details, ...details };
         delete existing.details.errorReason;
         delete existing.details.deliveryCompletedAt;

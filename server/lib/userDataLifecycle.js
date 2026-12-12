@@ -2,6 +2,7 @@ import { sameNameCount, matchesSubscription } from '../../shared/notificationIde
 import { rollForwardActiveSubscriptions } from '../../shared/billingDate.js';
 import { normalizeSettings } from '../../shared/settingsNormalization.js';
 import { formatDateInTimeZone } from './dates.js';
+import { isActiveDuplicateGuard } from './notificationRecords.js';
 
 const resolveSubscriptionForNotification = (subscriptions, record) => {
   const list = Array.isArray(subscriptions) ? subscriptions : [];
@@ -18,12 +19,13 @@ const isPastYmd = (ymd, today) => {
 export const normalizeNotifications = (incoming, subscriptions, { today, nowMs }) => {
   const list = Array.isArray(incoming) ? incoming : [];
   const retentionCutoff = nowMs - 90 * 24 * 60 * 60 * 1000;
-  const filtered = list.filter(
-    (record) =>
-      record?.type !== 'subscription_change' &&
-      typeof record?.timestamp === 'number' &&
-      record.timestamp >= retentionCutoff
-  );
+  // Visible history keeps 90 days. A record that still guards against a repeat
+  // send outlives that window (and user deletion) until its billing date passes.
+  const filtered = list.filter((record) => {
+    if (record?.type === 'subscription_change' || typeof record?.timestamp !== 'number') return false;
+    if (isActiveDuplicateGuard(record, today)) return true;
+    return !record.hiddenAt && record.timestamp >= retentionCutoff;
+  });
   return filtered.map((record) => {
     if (!record || typeof record !== 'object') return record;
     const details =

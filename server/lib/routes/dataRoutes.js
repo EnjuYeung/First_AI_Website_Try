@@ -5,6 +5,7 @@ import {
   validateSubscriptions,
 } from '../../../shared/dataSchema.js';
 import { formatDateInTimeZone } from '../dates.js';
+import { dismissNotifications, visibleNotifications } from '../notificationRecords.js';
 import { applySettingsUpdate, clientSettings } from '../settingsPolicy.js';
 
 const uploadedIconFilename = (url) =>
@@ -22,8 +23,15 @@ const uploadedWallpaperFilename = (url) => {
 
 const clientUserData = (data, timeZone) => ({
   ...data,
+  notifications: visibleNotifications(data?.notifications),
   settings: clientSettings(data?.settings, timeZone),
 });
+
+const clientFeatureData = (feature, data, timeZone) => {
+  if (feature === 'settings') return clientSettings(data, timeZone);
+  if (feature === 'notifications') return visibleNotifications(data);
+  return data;
+};
 
 export const registerDataRoutes = ({
   app,
@@ -80,7 +88,7 @@ export const registerDataRoutes = ({
         }
       }
       res.setHeader('ETag', `"${result.revision}"`);
-      const responseData = feature === 'settings' ? clientSettings(result.data, timeZone) : result.data;
+      const responseData = clientFeatureData(feature, result.data, timeZone);
       return res.json({ success: true, data: responseData, revision: result.revision });
     } catch (err) {
       const status = err?.statusCode || 500;
@@ -198,14 +206,18 @@ export const registerDataRoutes = ({
     });
   });
 
+  const dismissalClock = () => ({ today: formatDateInTimeZone(timeZone), nowMs: Date.now() });
+
   app.delete('/api/notifications/:id', auth.authMiddleware, async (req, res) =>
     updateFeature(req, res, 'notifications', (notifications) =>
-      notifications.filter((item) => item.id !== req.params.id)
+      dismissNotifications(notifications, (item) => item?.id === req.params.id, dismissalClock())
     )
   );
 
   app.delete('/api/notifications', auth.authMiddleware, async (req, res) =>
-    updateFeature(req, res, 'notifications', () => [])
+    updateFeature(req, res, 'notifications', (notifications) =>
+      dismissNotifications(notifications, () => true, dismissalClock())
+    )
   );
   app.post('/api/icons', auth.authMiddleware, async (req, res) => {
     await storage.ensureDataDir();
