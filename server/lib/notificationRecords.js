@@ -88,6 +88,34 @@ export const findRenewalAttempt = (notifications, subscription, channel, subscri
   );
 };
 
+/**
+ * Snapshot index of renewal reminders that already block a repeat send, with the
+ * same identity rules as `findRenewalAttempt`. It only lets the scheduler skip
+ * obvious repeats; claims are still decided inside the write queue.
+ */
+export const createRenewalGuardIndex = (notifications, subscriptions) => {
+  const byId = new Set();
+  const byName = new Set();
+  for (const record of notifications || []) {
+    if (record?.type !== 'renewal_reminder' || !isBlockingDeliveryAttempt(record)) continue;
+    const id = record.details?.subscriptionId;
+    if (id) byId.add(`${id}|${record.details?.date}|${record.channel}`);
+    else byName.add(`${record.subscriptionName}|${record.details?.date}|${record.channel}`);
+  }
+  const nameCounts = new Map();
+  for (const subscription of subscriptions || []) {
+    nameCounts.set(subscription?.name, (nameCounts.get(subscription?.name) || 0) + 1);
+  }
+  return {
+    blocks: (subscription, channel) => {
+      const date = subscription?.nextBillingDate;
+      if (subscription?.id && byId.has(`${subscription.id}|${date}|${channel}`)) return true;
+      return Boolean(subscription?.name) && nameCounts.get(subscription.name) === 1 &&
+        byName.has(`${subscription.name}|${date}|${channel}`);
+    },
+  };
+};
+
 export const findMonthlySummaryAttempt = (notifications, periodKey, channel) =>
   (notifications || []).find(
     (record) =>

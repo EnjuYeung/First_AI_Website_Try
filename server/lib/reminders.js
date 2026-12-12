@@ -15,8 +15,10 @@ import {
 import { buildMonthlySummary, previousMonthPeriod } from './monthlySummary.js';
 import { buildRenewalKeyboard } from './telegram.js';
 import {
+  createRenewalGuardIndex,
   findMonthlySummaryAttempt,
   findRenewalAttempt,
+  isBlockingDeliveryAttempt,
   safeErrorMessage,
 } from './notificationRecords.js';
 
@@ -27,15 +29,13 @@ const CHANNELS = ['telegram', 'email'];
  * Builds a renewal reminder from one consistent data snapshot, or returns null
  * when the subscription, rule, reminder window or channel no longer qualifies.
  */
-const prepareRenewalReminder = (data, subscriptionId, channel, now = new Date()) => {
-  const settings = data?.settings || {};
-  const rules = settings.notifications?.rules;
+const prepareRenewalReminder = (settings, subscription, channel, now = new Date()) => {
+  const rules = settings?.notifications?.rules;
   if (!rules?.renewalReminder) return null;
-  const subscription = data.subscriptions?.find(candidate => candidate?.id === subscriptionId);
   if (!subscription?.notificationsEnabled || subscription.status !== 'active') return null;
 
   // Storage owns billing advancement and automatic feedback, so overdue dates are skipped.
-  const days = daysUntilDate(subscription.nextBillingDate, settings.timezone, now);
+  const days = daysUntilDate(subscription.nextBillingDate, settings?.timezone, now);
   const reminderDays = Number(rules.reminderDays ?? 3);
   if (!Number.isFinite(days) || days < 0 || days > reminderDays) return null;
 
@@ -78,16 +78,19 @@ export const createReminders = ({ config, storage, email }) => {
       return;
     }
     if (!data.settings?.notifications?.rules?.renewalReminder) return;
+    const guards = createRenewalGuardIndex(data.notifications, data.subscriptions);
 
     for (const sub of data.subscriptions || []) {
       for (const channel of CHANNELS) {
         // The snapshot only narrows the candidates; the claim re-checks everything
         // against the latest data inside the user write queue.
-        const candidate = prepareRenewalReminder(data, sub?.id, channel);
-        if (!candidate) continue;
+        const candidate = prepareRenewalReminder(data.settings, sub, channel);
+        if (!candidate || guards.blocks(candidate.subscription, channel)) continue;
         await deliverNotificationAttempt({
           storage, username, secret: candidate.connection.botToken,
-          prepare: current => prepareRenewalReminder(current, sub.id, channel),
+          prepare: current => prepareRenewalReminder(
+            current.settings, current.subscriptions?.find(candidate => candidate?.id === sub.id), channel,
+          ),
           findExisting: (current, prepared) =>
             findRenewalAttempt(current.notifications, prepared.subscription, channel, current.subscriptions),
           send: ({ recordId, record, connection }) => sendConfiguredNotification({
@@ -146,6 +149,8 @@ export const createReminders = ({ config, storage, email }) => {
     for (const channel of CHANNELS) {
       const candidate = prepareMonthlySummary(data, channel, now);
       if (!candidate) continue;
+      const existing = findMonthlySummaryAttempt(data.notifications, candidate.summary.periodKey, channel);
+      if (existing && isBlockingDeliveryAttempt(existing)) continue;
       await deliverNotificationAttempt({
         storage, username, secret: candidate.connection.botToken,
         prepare: current => prepareMonthlySummary(current, channel, now),

@@ -55,7 +55,7 @@ flowchart TD
 
 共用流程如下：
 
-1. 在用户写入队列中用最新数据重新判断订阅、规则、提醒窗口和通道，并据此生成本次消息内容；随后查重。调度读取的快照只用于缩小候选范围。
+1. 在用户写入队列中用最新数据重新判断订阅、规则、提醒窗口和通道，并据此生成本次消息内容；随后查重。调度读取的快照只用于缩小候选范围：每轮先用快照建立防重索引，已被阻止的提醒不进入写入队列。
 2. 新建或复用记录，持久化 `deliveryState: attempting`。
 3. 持久化成功后才调用 Telegram 或邮件通道。
 4. 将结果记为 `delivered`、`failed` 或 `unknown`，保存完成时间及脱敏错误。
@@ -114,6 +114,7 @@ revision: number
 - `server/test/storageArchitecture.test.js`：迁移中断恢复、已有文件优先、写入冲突、缓存隔离。
 - `server/test/userDataLifecycle.test.js`：同一时间快照、推进账期后更新反馈、保留期及幂等性。
 - `server/test/notificationDelivery.test.js`：两类通知的并发领取、发送前落盘失败、超时和完成结果落盘失败。
+- `server/test/reminderPrefilter.test.js`：全部已送达时不进入写入队列、两轮并发调度只发送一次、快照索引与队列内查重的身份规则一致。
 - `server/test/claimRecheck.test.js`：领取前缩短提前天数、修改价格或停用通道时的跳过与重建消息，月度总结按领取时数据生成。
 - `server/test/duplicateGuard.test.js`：长提前期提醒越过 90 天保留期、删除历史后不重发、隐藏记录不进入接口响应。
 - `server/test/settingsPolicy.test.js`：嵌套补丁、只读字段保护、公开状态与私有凭据边界。
