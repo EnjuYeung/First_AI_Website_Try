@@ -21,6 +21,48 @@ import {
 } from './notificationRecords.js';
 
 const randomId = () => crypto.randomUUID();
+const CHANNELS = ['telegram', 'email'];
+
+/**
+ * Builds a renewal reminder from one consistent data snapshot, or returns null
+ * when the subscription, rule, reminder window or channel no longer qualifies.
+ */
+const prepareRenewalReminder = (data, subscriptionId, channel, now = new Date()) => {
+  const settings = data?.settings || {};
+  const rules = settings.notifications?.rules;
+  if (!rules?.renewalReminder) return null;
+  const subscription = data.subscriptions?.find(candidate => candidate?.id === subscriptionId);
+  if (!subscription?.notificationsEnabled || subscription.status !== 'active') return null;
+
+  // Storage owns billing advancement and automatic feedback, so overdue dates are skipped.
+  const days = daysUntilDate(subscription.nextBillingDate, settings.timezone, now);
+  const reminderDays = Number(rules.reminderDays ?? 3);
+  if (!Number.isFinite(days) || days < 0 || days > reminderDays) return null;
+
+  const connection = configuredNotificationChannel(settings, 'renewalReminder', channel);
+  if (!connection) return null;
+  const message = renderReminderTemplate(rules.template || DEFAULT_REMINDER_TEMPLATE_STRING, subscription);
+  return {
+    subscription,
+    connection,
+    record: {
+      id: randomId(),
+      subscriptionName: subscription.name,
+      type: 'renewal_reminder',
+      channel,
+      timestamp: now.getTime(),
+      details: {
+        date: subscription.nextBillingDate,
+        amount: subscription.price,
+        currency: subscription.currency,
+        paymentMethod: subscription.paymentMethod,
+        message,
+        subscriptionId: subscription.id,
+        renewalFeedback: 'pending',
+      },
+    },
+  };
+};
 
 export const createReminders = ({ config, storage, email }) => {
   let reminderTimer = null;
@@ -35,72 +77,60 @@ export const createReminders = ({ config, storage, email }) => {
       console.error('Failed to load user data for reminders', safeErrorMessage(err));
       return;
     }
+    if (!data.settings?.notifications?.rules?.renewalReminder) return;
 
-    const settings = data.settings;
-    const reminderRule = settings.notifications?.rules?.renewalReminder;
-    const reminderDays = Number(settings.notifications?.rules?.reminderDays ?? 3);
-    const timeZone = settings.timezone;
-
-    if (!reminderRule) return;
-
-    const subs = data.subscriptions || [];
-    for (const sub of subs) {
-      if (!sub?.notificationsEnabled) continue;
-      if (sub.status && sub.status !== 'active') continue;
-
-      const days = daysUntilDate(sub.nextBillingDate, timeZone);
-      if (!Number.isFinite(days)) continue;
-      // Storage owns billing advancement and automatic feedback.
-      if (days < 0) continue;
-      if (days > reminderDays) continue;
-
-      const templateStr =
-        settings.notifications?.rules?.template || DEFAULT_REMINDER_TEMPLATE_STRING;
-      const message = renderReminderTemplate(templateStr, sub);
-      const dateLabel = sub.nextBillingDate || '';
-
-      const attemptChannel = async (channel) => {
-        const connection = configuredNotificationChannel(settings, 'renewalReminder', channel);
-        if (!connection) return;
-
-        const timestamp = Date.now();
-        const recordBase = {
-          id: randomId(),
-          subscriptionName: sub.name,
-          type: 'renewal_reminder',
-          channel,
-          timestamp,
-          details: {
-            date: dateLabel,
-            amount: sub.price,
-            currency: sub.currency,
-            paymentMethod: sub.paymentMethod,
-            message,
-            subscriptionId: sub.id,
-            renewalFeedback: 'pending',
-          },
-        };
-
+    for (const sub of data.subscriptions || []) {
+      for (const channel of CHANNELS) {
+        // The snapshot only narrows the candidates; the claim re-checks everything
+        // against the latest data inside the user write queue.
+        const candidate = prepareRenewalReminder(data, sub?.id, channel);
+        if (!candidate) continue;
         await deliverNotificationAttempt({
-          storage, username, record: recordBase, secret: connection.botToken,
-          canClaim: current => {
-            const currentSub = current.subscriptions?.find(candidate => candidate?.id === sub.id);
-            const activeConnection = configuredNotificationChannel(current.settings, 'renewalReminder', channel);
-            return currentSub?.status === 'active' && currentSub.notificationsEnabled &&
-              currentSub.nextBillingDate === dateLabel &&
-              JSON.stringify(activeConnection) === JSON.stringify(connection);
-          },
-          findExisting: current => findRenewalAttempt(current.notifications, sub, channel, current.subscriptions),
-          send: recordId => sendConfiguredNotification({
-            channel, connection, config, email, message, subject: '续订提醒通知',
-            replyMarkup: buildRenewalKeyboard(recordId, dateLabel),
+          storage, username, secret: candidate.connection.botToken,
+          prepare: current => prepareRenewalReminder(current, sub.id, channel),
+          findExisting: (current, prepared) =>
+            findRenewalAttempt(current.notifications, prepared.subscription, channel, current.subscriptions),
+          send: ({ recordId, record, connection }) => sendConfiguredNotification({
+            channel, connection, config, email, message: record.details.message, subject: '续订提醒通知',
+            replyMarkup: buildRenewalKeyboard(recordId, record.details.date),
           }),
         });
-      };
-
-      await attemptChannel('telegram');
-      await attemptChannel('email');
+      }
     }
+  };
+
+  const prepareMonthlySummary = (data, channel, now) => {
+    const settings = data?.settings || {};
+    const rules = settings.notifications?.rules || {};
+    if (!rules.monthlySummary) return null;
+
+    const timeZone = settings.timezone || config.timeZone || 'Asia/Shanghai';
+    const today = formatDateInTimeZone(timeZone, now);
+    const { hour } = getTimePartsInTimeZone(timeZone, now);
+    if (!today.endsWith('-01') || hour < 9) return null;
+
+    const connection = configuredNotificationChannel(settings, 'monthlySummary', channel);
+    if (!connection) return null;
+    const period = previousMonthPeriod(timeZone, now);
+    const summary = buildMonthlySummary(data.subscriptions, settings, period);
+    const template = rules.monthlySummaryTemplate || DEFAULT_MONTHLY_SUMMARY_TEMPLATE_STRING;
+    return {
+      summary,
+      connection,
+      record: {
+        id: randomId(),
+        subscriptionName: `${summary.month} 月度总结`,
+        type: 'monthly_summary',
+        channel,
+        timestamp: now.getTime(),
+        details: {
+          periodKey: summary.periodKey,
+          message: renderMonthlySummaryTemplate(template, summary),
+          amount: summary.totalPaidUsd,
+          currency: 'USD',
+        },
+      },
+    };
   };
 
   const processMonthlySummaries = async (now = new Date()) => {
@@ -113,50 +143,20 @@ export const createReminders = ({ config, storage, email }) => {
       return;
     }
 
-    const settings = data.settings || {};
-    const rules = settings.notifications?.rules || {};
-    if (!rules.monthlySummary) return;
-
-    const timeZone = settings.timezone || config.timeZone || 'Asia/Shanghai';
-    const today = formatDateInTimeZone(timeZone, now);
-    const { hour } = getTimePartsInTimeZone(timeZone, now);
-    if (!today.endsWith('-01') || hour < 9) return;
-
-    const period = previousMonthPeriod(timeZone, now);
-    const summary = buildMonthlySummary(data.subscriptions, settings, period);
-    const template = rules.monthlySummaryTemplate || DEFAULT_MONTHLY_SUMMARY_TEMPLATE_STRING;
-    const message = renderMonthlySummaryTemplate(template, summary);
-
-    const attemptChannel = async (channel) => {
-      const connection = configuredNotificationChannel(settings, 'monthlySummary', channel);
-      if (!connection) return;
-
-      const timestamp = now.getTime();
-      const recordBase = {
-        id: randomId(),
-        subscriptionName: `${summary.month} 月度总结`,
-        type: 'monthly_summary',
-        channel,
-        timestamp,
-        details: {
-          periodKey: summary.periodKey,
-          message,
-          amount: summary.totalPaidUsd,
-          currency: 'USD',
-        },
-      };
+    for (const channel of CHANNELS) {
+      const candidate = prepareMonthlySummary(data, channel, now);
+      if (!candidate) continue;
       await deliverNotificationAttempt({
-        storage, username, record: recordBase, secret: connection.botToken,
-        canClaim: current => JSON.stringify(configuredNotificationChannel(current.settings, 'monthlySummary', channel)) === JSON.stringify(connection),
-        findExisting: current => findMonthlySummaryAttempt(current.notifications, summary.periodKey, channel),
-        send: () => sendConfiguredNotification({
-          channel, connection, config, email, message, subject: `月度订阅总结 · ${summary.month}`,
+        storage, username, secret: candidate.connection.botToken,
+        prepare: current => prepareMonthlySummary(current, channel, now),
+        findExisting: (current, prepared) =>
+          findMonthlySummaryAttempt(current.notifications, prepared.summary.periodKey, channel),
+        send: ({ record, connection, summary }) => sendConfiguredNotification({
+          channel, connection, config, email, message: record.details.message,
+          subject: `月度订阅总结 · ${summary.month}`,
         }),
       });
-    };
-
-    await attemptChannel('telegram');
-    await attemptChannel('email');
+    }
   };
 
   const startReminderScheduler = () => {

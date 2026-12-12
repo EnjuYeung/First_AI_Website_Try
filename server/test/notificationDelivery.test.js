@@ -23,8 +23,7 @@ const fixture = (type) => {
   };
   const args = {
     storage, username: 'admin',
-    record: { id: 'attempt', type, channel: 'telegram', timestamp: Date.now(), details: { periodKey: '2026-09' } },
-    canClaim: () => true,
+    prepare: () => ({ record: { id: 'attempt', type, channel: 'telegram', timestamp: Date.now(), details: { periodKey: '2026-09' } } }),
     findExisting: current => current.notifications.find(n => n.type === type),
   };
   return { args, read: () => value, failWrite: number => { failAt = number; } };

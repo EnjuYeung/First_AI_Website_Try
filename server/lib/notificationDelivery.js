@@ -18,17 +18,27 @@ export const sendConfiguredNotification = ({ channel, connection, config, email,
   return email.sendEmailMessage(connection.emailAddress, subject, message);
 };
 
-/** Claim durably before sending. Ambiguous delivery and failed finalization block retries. */
+/**
+ * Claim durably before sending. Ambiguous delivery and failed finalization block retries.
+ *
+ * `prepare(current)` runs inside the user write queue against the latest data and
+ * returns `{ record, connection, ... }` when the notification is still due, or null
+ * to skip. The message stored in the record is built from that same data, and
+ * `send(claim)` runs outside the queue with the claimed record.
+ */
 export const deliverNotificationAttempt = async ({
-  storage, username, record, canClaim, findExisting, send, secret = '',
+  storage, username, prepare, findExisting, send, secret = '',
 }) => {
-  let claimed = false;
-  let recordId = record.id;
+  let claim = null;
   try {
     await storage.updateUserData(username, current => {
-      if (!canClaim(current)) return current;
-      const existing = findExisting(current);
+      claim = null;
+      const prepared = prepare(current);
+      if (!prepared) return current;
+      const existing = findExisting(current, prepared);
       if (existing && isBlockingDeliveryAttempt(existing)) return current;
+      const { record } = prepared;
+      let recordId = record.id;
       if (!Array.isArray(current.notifications)) current.notifications = [];
       const details = { ...record.details, deliveryState: 'attempting', deliveryAttemptedAt: record.timestamp };
       if (existing) {
@@ -42,21 +52,22 @@ export const deliverNotificationAttempt = async ({
       } else {
         current.notifications.push({ ...record, status: 'failed', details });
       }
-      claimed = true;
+      claim = { ...prepared, recordId };
       return current;
     });
   } catch (error) {
     console.error('Failed to persist notification attempt', safeErrorMessage(error, secret));
     return { state: 'unpersisted' };
   }
-  if (!claimed) return { state: 'skipped' };
+  if (!claim) return { state: 'skipped' };
+  const { recordId } = claim;
 
   let state = 'delivered';
   let errorReason = '';
-  try { await send(recordId); }
+  try { await send(claim); }
   catch (error) {
-    errorReason = safeErrorMessage(error, secret);
-    state = record.channel === 'telegram' &&
+    errorReason = safeErrorMessage(error, claim.connection?.botToken || secret);
+    state = claim.record.channel === 'telegram' &&
       (errorReason === 'telegram_timeout' || errorReason.endsWith('_request_failed')) ? 'unknown' : 'failed';
   }
   try {

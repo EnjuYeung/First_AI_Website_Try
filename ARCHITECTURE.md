@@ -55,14 +55,14 @@ flowchart TD
 
 共用流程如下：
 
-1. 在用户写入队列中复核订阅/规则/通道条件并查重。
+1. 在用户写入队列中用最新数据重新判断订阅、规则、提醒窗口和通道，并据此生成本次消息内容；随后查重。调度读取的快照只用于缩小候选范围。
 2. 新建或复用记录，持久化 `deliveryState: attempting`。
 3. 持久化成功后才调用 Telegram 或邮件通道。
 4. 将结果记为 `delivered`、`failed` 或 `unknown`，保存完成时间及脱敏错误。
 
 `attempting`、`delivered` 和 `unknown` 都阻止重复发送。Telegram 超时或请求失败可能已经送达，因此记为 `unknown`；明确发送失败才允许后续重试。发送成功但结果落盘失败时，原 `attempting` 记录继续阻止自动重发。
 
-领域差异通过 `canClaim`、`findExisting`、记录内容和 `send` 回调传入；查重条件与账单统计不放入通用发送器。
+领域差异通过 `prepare`（在队列内返回待领取的记录与通道，或跳过）、`findExisting` 和 `send` 回调传入；查重条件与账单统计不放入通用发送器。
 
 防重独立于通知历史的可见性。阻止重发的记录在其账单日（月度总结为次月 1 日）过去前不受 90 天保留期限制；用户删除或清空历史时，这些记录只标记 `hiddenAt` 并从接口响应中隐藏，防重结束后由保留规则清除。明确失败的记录直接删除。
 
@@ -114,6 +114,7 @@ revision: number
 - `server/test/storageArchitecture.test.js`：迁移中断恢复、已有文件优先、写入冲突、缓存隔离。
 - `server/test/userDataLifecycle.test.js`：同一时间快照、推进账期后更新反馈、保留期及幂等性。
 - `server/test/notificationDelivery.test.js`：两类通知的并发领取、发送前落盘失败、超时和完成结果落盘失败。
+- `server/test/claimRecheck.test.js`：领取前缩短提前天数、修改价格或停用通道时的跳过与重建消息，月度总结按领取时数据生成。
 - `server/test/duplicateGuard.test.js`：长提前期提醒越过 90 天保留期、删除历史后不重发、隐藏记录不进入接口响应。
 - `server/test/settingsPolicy.test.js`：嵌套补丁、只读字段保护、公开状态与私有凭据边界。
 - `test/settingsOwnership.test.ts` 与 `test/reviewRegressions.test.tsx`：客户端发送边界、连续补丁、过期专用响应及既有并发回归。
