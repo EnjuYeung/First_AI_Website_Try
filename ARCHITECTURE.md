@@ -93,6 +93,9 @@ flowchart TD
 
 `useAppData` 负责乐观更新、串行保存和 revision。409 后加载权威数据并提示核对草稿，不自动换版本重发。刷新使用 mutation version 和在途写入计数，避免旧响应覆盖新状态。
 
+通知通道由 `useNotificationChannelDrafts` 管理逐字段草稿：未改动的字段始终跟随远端设置，保存只提交改过的字段；
+同一字段在编辑期间被别处修改时保留草稿并提示核对。测试 Telegram 连接只保存 Telegram 的改动，不提交邮箱草稿。
+
 订阅编辑通过 `beginSubscriptionEdit` 同时保存原始订阅副本与打开表单时的 revision。保存始终使用该 revision；后台刷新或排队写入不会为旧草稿换用新版本。已知版本变化时直接停止保存，草稿继续保留在表单中；用户核对后重新打开编辑框，建立新的编辑快照。
 
 ### 专用设置更新

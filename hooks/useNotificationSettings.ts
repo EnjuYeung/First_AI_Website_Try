@@ -153,3 +153,84 @@ export const useNotificationSettings = (
     toggleReminderChannel, toggleMonthlySummaryChannel,
   };
 };
+
+type ChannelConfigs = Pick<AppSettings['notifications'], NotificationChannel>;
+type FieldValues = Record<string, string | boolean>;
+type ChannelFields = Record<NotificationChannel, FieldValues>;
+type DraftState = {
+  /** Values typed by the user, per field. Untouched fields follow the remote settings. */
+  edits: ChannelFields;
+  /** Remote value of each edited field when the user started editing it. */
+  bases: ChannelFields;
+};
+
+const emptyFields = (): ChannelFields => ({ telegram: {}, email: {} });
+
+/**
+ * Field-level drafts for notification channels. Saving submits only the fields
+ * the user changed, so a refresh never reverts settings changed on another device.
+ */
+export const useNotificationChannelDrafts = (
+  remote: ChannelConfigs,
+  onUpdate: (patch: SettingsUpdate) => boolean | Promise<boolean>,
+) => {
+  const [drafts, setDrafts] = useState<DraftState>({ edits: emptyFields(), bases: emptyFields() });
+  const remoteFields = (channel: NotificationChannel) => remote[channel] as unknown as FieldValues;
+
+  const valueOf = <C extends NotificationChannel>(channel: C): ChannelConfigs[C] =>
+    ({ ...remote[channel], ...drafts.edits[channel] }) as ChannelConfigs[C];
+
+  const setField = <C extends NotificationChannel>(
+    channel: C,
+    field: keyof ChannelConfigs[C] & string,
+    value: string | boolean,
+  ) => {
+    const remoteValue = remoteFields(channel)[field];
+    setDrafts(({ edits, bases }) => {
+      const nextEdits = { ...edits, [channel]: { ...edits[channel] } };
+      const nextBases = { ...bases, [channel]: { ...bases[channel] } };
+      if (value === remoteValue) {
+        delete nextEdits[channel][field];
+        delete nextBases[channel][field];
+      } else {
+        if (!(field in nextBases[channel])) nextBases[channel][field] = remoteValue;
+        nextEdits[channel][field] = value;
+      }
+      return { edits: nextEdits, bases: nextBases };
+    });
+  };
+
+  /** Edited fields whose remote value changed to something else after editing began. */
+  const conflictsOf = (channel: NotificationChannel) =>
+    Object.keys(drafts.edits[channel]).filter((field) => {
+      const current = remoteFields(channel)[field];
+      return current !== drafts.bases[channel][field] && current !== drafts.edits[channel][field];
+    });
+
+  const save = async (channels: NotificationChannel[]) => {
+    const submitted: Partial<ChannelFields> = {};
+    for (const channel of channels) {
+      if (Object.keys(drafts.edits[channel]).length) submitted[channel] = { ...drafts.edits[channel] };
+    }
+    if (!Object.keys(submitted).length) return true;
+    const saved = await onUpdate({ notifications: submitted } as SettingsUpdate);
+    if (!saved) return false;
+    setDrafts(({ edits, bases }) => {
+      const nextEdits = { ...edits };
+      const nextBases = { ...bases };
+      for (const channel of Object.keys(submitted) as NotificationChannel[]) {
+        nextEdits[channel] = { ...edits[channel] };
+        nextBases[channel] = { ...bases[channel] };
+        for (const [field, value] of Object.entries(submitted[channel] || {})) {
+          if (nextEdits[channel][field] !== value) continue;
+          delete nextEdits[channel][field];
+          delete nextBases[channel][field];
+        }
+      }
+      return { edits: nextEdits, bases: nextBases };
+    });
+    return true;
+  };
+
+  return { valueOf, setField, conflictsOf, save };
+};
