@@ -34,6 +34,42 @@ export const getVisibleSelectedIds = (
   .map((subscription) => subscription.id)
   .filter((id) => selectedIds.has(id));
 
+type FeedbackEntry = { feedback: string; timestamp: number };
+
+/**
+ * Latest renewal feedback per subscription and billing date, built once per data
+ * change. Records with a subscription ID match by ID; legacy records without one
+ * fall back to the name only when exactly one subscription carries that name.
+ */
+export const createRenewalFeedbackLookup = (
+  notifications: NotificationRecord[] | undefined,
+  subscriptions: Pick<Subscription, 'name'>[],
+) => {
+  const byKey = new Map<string, Map<string, FeedbackEntry>>();
+  (notifications || []).forEach((notif) => {
+    if (notif.type !== 'renewal_reminder') return;
+    const feedback = notif.details?.renewalFeedback;
+    const date = notif.details?.date;
+    if (!feedback || !date) return;
+    const key = notif.details?.subscriptionId ? `id:${notif.details.subscriptionId}` : `name:${notif.subscriptionName}`;
+    const byDate = byKey.get(key) || new Map<string, FeedbackEntry>();
+    const timestamp = typeof notif.timestamp === 'number' ? notif.timestamp : 0;
+    const existing = byDate.get(date);
+    if (!existing || timestamp >= existing.timestamp) byDate.set(date, { feedback, timestamp });
+    byKey.set(key, byDate);
+  });
+  const nameCounts = new Map<string, number>();
+  subscriptions.forEach(({ name }) => nameCounts.set(name, (nameCounts.get(name) || 0) + 1));
+
+  return (sub: Pick<Subscription, 'id' | 'name'>, dateStr: string) => {
+    if (!dateStr) return '';
+    const byId = sub.id ? byKey.get(`id:${sub.id}`)?.get(dateStr) : undefined;
+    const entry = byId || (nameCounts.get(sub.name) === 1
+      ? byKey.get(`name:${sub.name}`)?.get(dateStr) : undefined);
+    return canonicalRenewalFeedback(entry?.feedback);
+  };
+};
+
 const SubscriptionList: React.FC<Props> = ({
   subscriptions,
   notifications,
@@ -151,34 +187,10 @@ const SubscriptionList: React.FC<Props> = ({
 
 
   // --- Helper Logic (Badges) ---
-  const renewalFeedbackMap = useMemo(() => {
-    const bySub = new Map<string, Map<string, { feedback: string; timestamp: number }>>();
-    (notifications || []).forEach((notif) => {
-      if (notif.type !== 'renewal_reminder') return;
-      const feedback = notif.details?.renewalFeedback;
-      const date = notif.details?.date;
-      if (!feedback || !date) return;
-      const key = notif.details?.subscriptionId ? `id:${notif.details.subscriptionId}` : `name:${notif.subscriptionName}`;
-      if (!key) return;
-      const subMap = bySub.get(key) || new Map<string, { feedback: string; timestamp: number }>();
-      const timestamp = typeof notif.timestamp === 'number' ? notif.timestamp : 0;
-      const existing = subMap.get(date);
-      if (!existing || timestamp >= existing.timestamp) {
-        subMap.set(date, { feedback, timestamp });
-      }
-      bySub.set(key, subMap);
-    });
-    return bySub;
-  }, [notifications]);
-
-  const getRenewalFeedback = (sub: Subscription, dateStr: string) => {
-    if (!dateStr) return '';
-    const byId = sub.id ? renewalFeedbackMap.get(`id:${sub.id}`) : undefined;
-    const byName = subscriptions.filter(candidate => candidate.name === sub.name).length === 1
-      ? renewalFeedbackMap.get(`name:${sub.name}`) : undefined;
-    const entry = byId?.get(dateStr) || byName?.get(dateStr);
-    return canonicalRenewalFeedback(entry?.feedback);
-  };
+  const getRenewalFeedback = useMemo(
+    () => createRenewalFeedbackLookup(notifications, subscriptions),
+    [notifications, subscriptions],
+  );
 
   const getDaysRemaining = (dateStr: string) => {
     if (!dateStr) return Infinity;

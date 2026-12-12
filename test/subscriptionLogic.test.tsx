@@ -2,7 +2,7 @@ import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import SubscriptionForm from '../components/SubscriptionForm';
-import { getVisibleSelectedIds } from '../components/SubscriptionList';
+import { createRenewalFeedbackLookup, getVisibleSelectedIds } from '../components/SubscriptionList';
 import { matchesSubscriptionPriceRanges } from '../hooks/useSubscriptionFilters';
 import { getDefaultSettings } from '../services/storageService';
 import { daysUntilYMD, getTodayYMD } from '../services/dateUtils';
@@ -102,5 +102,30 @@ describe('subscription UI logic', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Save' }));
     expect((await screen.findByRole('alert')).textContent).toContain('Save failed');
     expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('looks up renewal feedback by ID first and by unique name for legacy records', () => {
+    const record = (overrides: Record<string, unknown>) => ({
+      id: String(Math.random()), type: 'renewal_reminder', channel: 'telegram', status: 'success',
+      subscriptionName: 'Shared', timestamp: 1, ...overrides,
+    }) as any;
+    const notifications = [
+      record({ details: { date: '2026-12-20', subscriptionId: 'a', renewalFeedback: 'renewed' } }),
+      record({ subscriptionName: 'Legacy', details: { date: '2026-12-21', renewalFeedback: 'deprecated' } }),
+      record({ details: { date: '2026-12-22', renewalFeedback: 'renewed' } }),
+    ];
+    const subscriptions = [
+      { id: 'a', name: 'Shared' },
+      { id: 'b', name: 'Shared' },
+      { id: 'c', name: 'Legacy' },
+    ];
+    const lookup = createRenewalFeedbackLookup(notifications, subscriptions);
+    expect(lookup(subscriptions[0], '2026-12-20')).toBe('renewed');
+    expect(lookup(subscriptions[1], '2026-12-20')).toBe('');
+    // A record without an ID matches only a uniquely named subscription.
+    expect(lookup(subscriptions[2], '2026-12-21')).toBe('deprecated');
+    expect(lookup(subscriptions[0], '2026-12-22')).toBe('');
+    expect(lookup(subscriptions[1], '2026-12-22')).toBe('');
+    expect(lookup(subscriptions[2], '')).toBe('');
   });
 });
