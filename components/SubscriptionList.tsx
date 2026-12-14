@@ -99,10 +99,7 @@ const SubscriptionList: React.FC<Props> = ({
   } = useSubscriptionFilters(subscriptions, exchangeRates);
 
   // --- UI State ---
-  const [viewMode, setViewMode] = useState<'list' | 'grid'>(() => {
-    if (typeof window === 'undefined') return 'list';
-    return window.innerWidth < 768 ? 'grid' : 'list';
-  });
+  const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
 
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [deleteRequest, setDeleteRequest] = useState<{ ids: string[]; batch: boolean } | null>(null);
@@ -232,9 +229,8 @@ const SubscriptionList: React.FC<Props> = ({
     return (
       <div className="workspace-page subscriptions-page animate-fade-in space-y-6">
         <header>
-          <div className="eyebrow mb-3">{t('subscriptions_library')}</div>
+          <div className="eyebrow mb-3">02 / SUBSCRIPTIONS</div>
           <h1 className="page-title">{t('subscriptions')}</h1>
-          <p className="page-copy mt-3 text-sm">{t('manage_text')}</p>
         </header>
         <div className="statement-card subscription-empty">
           <span className="empty-icon"><Plus size={24} aria-hidden="true" /></span>
@@ -257,9 +253,8 @@ const SubscriptionList: React.FC<Props> = ({
     <div className="workspace-page subscriptions-page animate-fade-in space-y-5">
       <header className="flex flex-col gap-3 pb-1 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <div className="eyebrow mb-3">{t('subscriptions_library')}</div>
+          <div className="eyebrow mb-3">02 / SUBSCRIPTIONS</div>
           <h1 className="page-title">{t('subscriptions')}</h1>
-          <p className="page-copy mt-3 text-sm">{t('manage_text')}</p>
         </div>
         <div className="font-data text-sm text-[var(--muted)]">
           {filteredSubscriptions.length} / {subscriptions.length} {t('list_count')}
@@ -314,7 +309,6 @@ const SubscriptionList: React.FC<Props> = ({
           onDelete={handleDelete}
           renderDateBadge={renderDateBadge}
           lang={lang}
-          timezone={timezone}
           t={t}
         />
       ) : (

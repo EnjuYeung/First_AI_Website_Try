@@ -1,12 +1,5 @@
 import React from 'react';
-import {
-  ArrowRight,
-  CalendarDays,
-  CircleDollarSign,
-  Clock3,
-  CreditCard,
-  TrendingUp,
-} from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import type { AppSettings, ServerClock, Subscription } from '../types';
 import { useDashboardStats } from '../hooks/useDashboardStats';
 import { getT } from '../services/i18n';
@@ -45,117 +38,47 @@ const Dashboard: React.FC<Props> = ({
   }).format(today);
   const total = data.monthlyPaid + data.monthlyPending;
   const paidShare = total > 0 ? (data.monthlyPaid / total) * 100 : 0;
+  const amount = formatCurrency(total, 'USD');
+  const yearlyAmount = formatCurrency(data.yearlyPaid + data.yearlyPending, 'USD');
   const metrics = [
-    {
-      label: t('monthly_estimate'),
-      value: formatCurrency(total, 'USD'),
-      hint: t('base_usd'),
-      icon: CircleDollarSign,
-    },
-    {
-      label: t('yearly_estimate'),
-      value: formatCurrency(data.yearlyPaid + data.yearlyPending, 'USD'),
-      hint: `${today.getFullYear()} · ${t('cycle_estimate')}`,
-      icon: TrendingUp,
-    },
-    {
-      label: t('upcoming_count'),
-      value: String(data.upcomingRenewals.length),
-      hint: t('upcoming_count_hint'),
-      icon: Clock3,
-    },
-    {
-      label: t('active_count'),
-      value: String(data.activeCount),
-      hint: `${t('cancelled')} ${data.cancelledCount}`,
-      icon: CreditCard,
-    },
+    [t('yearly_estimate'), yearlyAmount],
+    [t('active_count'), data.activeCount],
+    [t('upcoming_count'), data.upcomingRenewals.length],
   ];
 
   return (
     <div className="workspace-page dashboard-page page-stack">
-      <header className="page-heading">
-        <div>
-          <h1 className="page-title">
-            {lang === 'zh' ? '订阅概览' : 'Your subscriptions, at a glance'}
-          </h1>
-          <p className="page-copy">
-            {lang === 'zh'
-              ? '知道花了多少，也知道下一笔何时到来。'
-              : 'Know what you spend, and what is coming next.'}
-          </p>
-        </div>
-        <span className="date-chip">
-          <CalendarDays size={15} aria-hidden="true" />
-          {monthLabel}
-        </span>
-      </header>
       <MissingRatesNote count={data.unconvertedCount} lang={lang} />
-      <section className="summary-grid" aria-label={t('monthly_statement')}>
-        {metrics.map(({ label, value, hint, icon: Icon }, i) => (
-          <div key={label} className={`summary-card ${i === 0 ? 'summary-primary' : ''}`}>
-            <div className="summary-label">
-              <span>{label}</span>
-              <Icon size={17} aria-hidden="true" />
-            </div>
-            <div className="summary-value">{value}</div>
-            <p className="summary-hint">{hint}</p>
+      <header className="overview-summary">
+        <div>
+          <h1 className="eyebrow">
+            <span className="sr-only">{t('dashboard')} · {monthLabel}</span>
+            <span aria-hidden="true">{String(today.getMonth() + 1).padStart(2, '0')} / {today.getFullYear()}</span>
+          </h1>
+          <div className="main-amount" style={{ '--digits': amount.length } as React.CSSProperties}>
+            <span>{amount[0]}</span>{amount.slice(1)}
           </div>
-        ))}
-      </section>
-      <div className="overview-bento">
-        <BillingAgenda
-          title={t('attention_queue')}
-          events={data.upcomingRenewals}
-          lang={lang}
-          timeZone={settings.timezone}
-          now={now}
-          upcoming
-          onView={onView}
-        />
-        <section className="statement-card month-breakdown">
-          <header className="section-heading">
-            <h2>{t('monthly_breakdown')}</h2>
-            <span className="unit-label">USD</span>
-          </header>
-          <div className="breakdown-body">
-            <p className="chart-description">
-              {lang === 'zh'
-                ? '按本月账期估算，提前安排支出。'
-                : 'Plan ahead with this month’s billing estimates.'}
-            </p>
-            <dl className="breakdown-values">
-              <div>
-                <dt>
-                  <i className="status-dot" />
-                  {t('paid_estimate')}
-                </dt>
-                <dd>{formatCurrency(data.monthlyPaid, 'USD')}</dd>
-              </div>
-              <div>
-                <dt>
-                  <i className="status-dot pending-dot" />
-                  {t('pending_estimate')}
-                </dt>
-                <dd>{formatCurrency(data.monthlyPending, 'USD')}</dd>
-              </div>
-            </dl>
-            <div className="month-progress" aria-hidden="true">
-              <span style={{ width: `${paidShare}%` }} />
+          <p>{t('monthly_estimate')} <span className="unit-label">USD</span></p>
+        </div>
+        <dl className="overview-metrics" data-wide={yearlyAmount.length > 9}>
+          {metrics.map(([label, value]) => (
+            <div key={label}>
+              <dt>{label}</dt>
+              <dd>{value}</dd>
             </div>
-            <div className="breakdown-caption">
-              <span>{lang === 'zh' ? '本月费用已付占比（估算）' : 'Paid share · estimated'}</span>
-              <span>{paidShare.toFixed(0)}%</span>
-            </div>
-            {onNavigate && (
-              <button className="text-action" type="button" onClick={() => onNavigate('spending')}>
-                {t('view_spending')}
-                <ArrowRight size={16} aria-hidden="true" />
-              </button>
-            )}
-          </div>
-        </section>
-      </div>
+          ))}
+        </dl>
+      </header>
+      <BillingAgenda
+        title={t('attention_queue')}
+        onViewAll={onNavigate && (() => onNavigate('list'))}
+        events={data.upcomingRenewals}
+        lang={lang}
+        timeZone={settings.timezone}
+        now={now}
+        upcoming
+        onView={onView}
+      />
       <div className="desktop-billing-rail">
         <RenewalRail
           events={data.monthlyEvents}
@@ -188,7 +111,7 @@ const Dashboard: React.FC<Props> = ({
                   <span
                     className={
                       event.state === 'paid'
-                        ? 'text-[var(--rail-teal-ink)]'
+                        ? 'text-[var(--muted)]'
                         : 'text-[var(--due-amber)]'
                     }
                   >
@@ -202,22 +125,55 @@ const Dashboard: React.FC<Props> = ({
           <p className="empty-panel">{t('rail_empty')}</p>
         )}
       </section>
-      <BillingAgenda
-        title={t('recent_payments')}
-        events={data.recentPayments}
-        lang={lang}
-        timeZone={settings.timezone}
-        now={now}
-        onView={onView}
-      />
+      <div className="overview-bottom">
+        <section className="statement-card month-breakdown">
+          <header className="section-heading">
+            <h2>{t('monthly_breakdown')}</h2>
+            <span className="unit-label">USD</span>
+          </header>
+          <div className="breakdown-body">
+            <dl className="breakdown-values">
+              <div>
+                <dt>
+                  <i className="status-dot" />
+                  {t('paid_estimate')}
+                </dt>
+                <dd>{formatCurrency(data.monthlyPaid, 'USD')}</dd>
+              </div>
+              <div>
+                <dt>
+                  <i className="status-dot pending-dot" />
+                  {t('pending_estimate')}
+                </dt>
+                <dd>{formatCurrency(data.monthlyPending, 'USD')}</dd>
+              </div>
+            </dl>
+            <div className="month-progress" aria-hidden="true">
+              <span style={{ width: `${paidShare}%` }} />
+            </div>
+            <div className="breakdown-caption">
+              <span>{lang === 'zh' ? '本月费用已付占比（估算）' : 'Paid share · estimated'}</span>
+              <span>{paidShare.toFixed(0)}%</span>
+            </div>
+            {onNavigate && (
+              <button className="text-action" type="button" onClick={() => onNavigate('spending')}>
+                {t('view_spending')}
+                <ArrowRight size={16} aria-hidden="true" />
+              </button>
+            )}
+          </div>
+        </section>
+        <BillingAgenda
+          title={t('recent_payments')}
+          events={data.recentPayments}
+          lang={lang}
+          timeZone={settings.timezone}
+          now={now}
+          onView={onView}
+        />
+      </div>
       <footer className="overview-footer">
         <EstimateNote lang={lang} />
-        {onNavigate && (
-          <button type="button" className="text-action" onClick={() => onNavigate('list')}>
-            {t('view_subscriptions')}
-            <ArrowRight size={16} aria-hidden="true" />
-          </button>
-        )}
       </footer>
     </div>
   );

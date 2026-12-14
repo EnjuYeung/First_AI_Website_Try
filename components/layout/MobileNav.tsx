@@ -2,7 +2,6 @@ import React from 'react';
 
 interface NavTab {
     id: string;
-    icon: React.ElementType;
     label: string;
 }
 
@@ -30,8 +29,6 @@ export const MobileNav: React.FC<MobileNavProps> = ({ navTabs, activeTab, setAct
                                     aria-current={isActive ? 'page' : undefined}
                                     className={`relative flex flex-col items-center justify-center gap-1 py-3 text-[11px] font-medium transition-colors ${isActive ? 'text-[var(--rail-teal)]' : 'text-[var(--muted)]'}`}
                                 >
-                                    {isActive && <span className="absolute inset-x-5 top-0 h-0.5 rounded-full bg-[var(--rail-teal)]" />}
-                                    <tab.icon size={18} aria-hidden="true" />
                                     <span className="leading-none">{tab.label}</span>
                                 </button>
                             );

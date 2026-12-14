@@ -116,7 +116,7 @@ export interface ExchangeRateApiSettings {
 export interface ClientPreferences {
   language: 'zh' | 'en';
   theme: 'light' | 'dark' | 'system';
-  colorTheme: 'default' | 'blue' | 'violet' | 'rose';
+  colorTheme: 'orange' | 'default' | 'blue' | 'violet' | 'rose';
 }
 
 /** User-editable, persisted configuration. */

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ArrowRight, Globe, Lock, Repeat2, ShieldCheck, User } from 'lucide-react';
+import { ArrowRight, Globe, Lock, User } from 'lucide-react';
 import { getT } from '../services/i18n';
 
 interface Props {
@@ -50,41 +50,9 @@ const LoginPage: React.FC<Props> = ({ onLogin, lang, toggleLanguage }) => {
   };
 
   return (
-    <main className="login-shell min-h-screen p-3 sm:p-4 lg:grid lg:grid-cols-[1.08fr_0.92fr] lg:gap-4">
-      <section className="login-story hidden min-h-[calc(100vh-2rem)] flex-col justify-between rounded-[26px] p-10 lg:flex xl:p-14" aria-label="Subm overview">
-        <div className="relative z-10 flex items-center gap-3">
-          <span className="grid h-10 w-10 place-items-center rounded-xl border border-white/20 bg-white/10"><Repeat2 size={20} /></span>
-          <span className="font-display text-xl font-semibold tracking-[-0.04em]">Subm</span>
-        </div>
-
-        <div className="relative z-10 max-w-2xl py-12">
-          <div className="login-story-kicker mb-4 font-mono text-xs uppercase tracking-[0.16em]">
-            {lang === 'zh' ? '周期支出 · 清晰可见' : 'Recurring costs · clearly scheduled'}
-          </div>
-          <h1 className="font-display text-5xl font-semibold leading-[0.98] tracking-[-0.06em] xl:text-7xl">
-            {lang === 'zh' ? '在扣费之前，先看见它。' : 'See every charge before it arrives.'}
-          </h1>
-          <p className="mt-6 max-w-lg text-base leading-7 text-white/66">
-            {lang === 'zh'
-              ? '把订阅放回时间轴：今天在哪里、下一笔何时发生、本月还需要多少，一眼就能确认。'
-              : 'Place every subscription back on a timeline—where today sits, what comes next, and what the month still needs.'}
-          </p>
-
-          <div className="login-mini-rail mt-12 max-w-xl" aria-hidden="true">
-            <i className="login-mini-stop left-[8%]"><span>05 · Music</span></i>
-            <i className="login-mini-stop left-[38%]"><span>14 · Cloud</span></i>
-            <i className="login-mini-stop left-[70%]"><span>23 · AI</span></i>
-            <i className="login-mini-stop left-[94%]"><span>30 · Video</span></i>
-          </div>
-        </div>
-
-        <div className="relative z-10 flex items-center gap-2 text-sm text-white/58">
-          <ShieldCheck size={17} />
-          <span>{lang === 'zh' ? '自托管数据，仅由你掌控' : 'Self-hosted data, controlled by you'}</span>
-        </div>
-      </section>
-
-      <section className="relative flex min-h-[calc(100vh-1.5rem)] items-center justify-center px-3 py-16 sm:px-8 lg:min-h-0 lg:px-12">
+    <main className="login-shell">
+      <h1 className="wordmark">Subm</h1>
+      <section className="login-fields">
         <button
           type="button"
           onClick={toggleLanguage}
@@ -94,18 +62,8 @@ const LoginPage: React.FC<Props> = ({ onLogin, lang, toggleLanguage }) => {
           <span>{lang === 'en' ? 'English' : '中文'}</span>
         </button>
 
-        <div className="login-form-panel w-full max-w-[430px]">
-          <div className="mb-10 lg:hidden">
-            <div className="flex items-center gap-2.5">
-              <span className="brand-mark"><Repeat2 size={19} /></span>
-              <span className="brand-wordmark">Subm</span>
-            </div>
-          </div>
-
-          <div className="eyebrow mb-3">{t('welcome_back')}</div>
-          <h2 className="font-display text-4xl font-semibold tracking-[-0.055em] text-[var(--ink)] sm:text-5xl">{t('login_title')}</h2>
-          <p className="page-copy mt-3 text-sm">{t('login_subtitle')}</p>
-
+        <div className="login-form-panel w-full max-w-[368px]">
+          <h2 className="font-display text-3xl font-semibold">{t('login_title')}</h2>
           <form onSubmit={handleSubmit} className="mt-9 space-y-5">
             {error && (
               <div role="alert" className="flex items-start gap-2.5 rounded-xl border border-[var(--alert-coral)] bg-[var(--alert-coral-soft)] px-4 py-3 text-sm text-[var(--alert-coral)]">

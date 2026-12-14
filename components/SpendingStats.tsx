@@ -1,5 +1,4 @@
 import React from 'react';
-import { BarChart3, CalendarDays, CircleDollarSign, TrendingUp } from 'lucide-react';
 import type { AppSettings, ServerClock, Subscription } from '../types';
 import { useDashboardStats } from '../hooks/useDashboardStats';
 import { displayCategoryLabel } from '../services/displayLabels';
@@ -51,33 +50,29 @@ const SpendingStats: React.FC<Props> = ({ subscriptions, settings, lang, serverC
     <div className="workspace-page spending-page page-stack">
       <header className="page-heading">
         <div>
+          <div className="eyebrow mb-3">03 / SPENDING</div>
           <h1 className="page-title">{t('spending')}</h1>
-          <p className="page-copy">{t('spending_copy')}</p>
         </div>
-        <span className="date-chip">
-          <CalendarDays size={15} aria-hidden="true" />
-          {month}
+        <span className="unit-label">
+          USD · {month}
         </span>
       </header>
       <MissingRatesNote count={data.unconvertedCount} lang={lang} />
       <div className="summary-grid">
         {[
-          { label: t('monthly_estimate'), value: monthlyTotal, icon: CircleDollarSign },
+          { label: t('monthly_estimate'), value: monthlyTotal },
           {
             label: t('yearly_estimate'),
             value: data.yearlyPaid + data.yearlyPending,
-            icon: TrendingUp,
           },
-          { label: t('paid_estimate'), value: data.monthlyPaid, icon: CalendarDays },
-          { label: t('pending_estimate'), value: data.monthlyPending, icon: BarChart3 },
-        ].map(({ label, value, icon: Icon }, i) => (
-          <section key={label} className={`summary-card ${i === 0 ? 'summary-primary' : ''}`}>
+          { label: t('paid_estimate'), value: data.monthlyPaid },
+          { label: t('pending_estimate'), value: data.monthlyPending },
+        ].map(({ label, value }) => (
+          <section key={label} className="summary-card">
             <div className="summary-label">
               <span>{label}</span>
-              <Icon size={17} aria-hidden="true" />
             </div>
             <div className="summary-value">{formatCurrency(value, 'USD')}</div>
-            <p className="summary-hint">{t('base_usd')}</p>
           </section>
         ))}
       </div>

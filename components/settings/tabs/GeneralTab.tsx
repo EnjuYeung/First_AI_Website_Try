@@ -131,7 +131,7 @@ const GeneralTab: React.FC<Props> = ({
     : undefined;
 
   return (
-    <div className="settings-bento-grid">
+    <div className="settings-sections">
       <section className="settings-card settings-language">
         <h3 className="text-lg font-bold text-gray-800 dark:text-white mb-4">{t('language')}</h3>
         <div className="flex space-x-4">
@@ -184,11 +184,12 @@ const GeneralTab: React.FC<Props> = ({
         <h4 className="mb-3 text-sm font-semibold text-[var(--ink-soft)]">{t('color_theme')}</h4>
         <div className="theme-choice-grid" role="group" aria-label={t('color_theme')}>
           {([
-            { id: 'default', swatches: ['#267a76', '#d7a33d', '#d65f50'] },
-            { id: 'blue', swatches: ['#2563eb', '#60a5fa', '#dbeafe'] },
-            { id: 'violet', swatches: ['#7c3aed', '#a78bfa', '#ede9fe'] },
-            { id: 'rose', swatches: ['#e11d48', '#fb7185', '#ffe4e6'] },
-          ] as const).map(({ id, swatches }) => {
+            { id: 'orange', color: '#f4511e' },
+            { id: 'default', color: '#267a76' },
+            { id: 'blue', color: '#2563eb' },
+            { id: 'violet', color: '#7c3aed' },
+            { id: 'rose', color: '#e11d48' },
+          ] as const).map(({ id, color }) => {
             const selected = settings.colorTheme === id;
             return (
               <button
@@ -199,18 +200,9 @@ const GeneralTab: React.FC<Props> = ({
                 aria-pressed={selected}
                 onClick={() => onUpdateSettings({ colorTheme: id })}
               >
-                <span className="theme-choice-preview" data-theme-preview={id} aria-hidden="true">
-                  <i />
-                  <b />
-                  <em />
-                </span>
-                <span className="theme-choice-label">
-                  <span>{t(`color_theme_${id}`)}</span>
-                  {selected && <Check size={15} aria-label={t('selected')} />}
-                </span>
-                <span className="theme-choice-swatches" aria-hidden="true">
-                  {swatches.map((color) => <i key={color} style={{ background: color }} />)}
-                </span>
+                <i style={{ background: color }} aria-hidden="true" />
+                {t(`color_theme_${id}`)}
+                {selected && <Check size={15} aria-hidden="true" />}
               </button>
             );
           })}

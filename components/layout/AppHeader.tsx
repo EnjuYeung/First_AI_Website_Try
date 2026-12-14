@@ -7,14 +7,12 @@ import {
   MoreHorizontal,
   Plus,
   RefreshCcw,
-  Repeat2,
   Sun,
 } from 'lucide-react';
 import { AppSettings } from '../../types';
 
 interface NavTab {
   id: string;
-  icon: React.ElementType;
   label: string;
 }
 
@@ -56,8 +54,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
           aria-label={`Subm · ${t('dashboard')}`}
           onClick={() => setActiveTab('dashboard')}
         >
-          <Repeat2 size={21} aria-hidden="true" />
-          <span>Subm</span>
+          <span className="wordmark">Subm</span>
         </button>
         <nav className="hidden min-w-0 items-center gap-1 lg:flex" aria-label="Primary navigation">
           {navTabs.map((tab) => {
@@ -71,7 +68,6 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
                 data-active={active}
                 aria-current={active ? 'page' : undefined}
               >
-                <tab.icon size={16} aria-hidden="true" />
                 <span>{tab.label}</span>
               </button>
             );

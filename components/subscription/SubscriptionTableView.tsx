@@ -1,10 +1,9 @@
 import React from 'react';
-import { Subscription, Frequency } from '../../types';
-import { ArrowUpDown, ArrowUp, ArrowDown, Edit2, Copy, Trash2 } from 'lucide-react';
+import { Subscription } from '../../types';
+import { ArrowUpDown, ArrowUp, ArrowDown, MoreHorizontal, Edit2, Copy, Trash2 } from 'lucide-react';
 import { ServiceAvatar } from '../ui/ServiceAvatar';
-import { CategoryGlyph, PaymentGlyph } from '../ui/glyphs';
 import { displayCategoryLabel, displayFrequencyLabel, displayPaymentMethodLabel } from '../../services/displayLabels';
-import { SubscriptionCostStack } from './SubscriptionCostStack';
+import { formatCurrency } from '../../services/currency';
 
 interface SortConfig {
     key: string | null;
@@ -28,7 +27,6 @@ interface SubscriptionTableViewProps {
     renderDateBadge: (dateStr: string, sub: Subscription) => React.ReactNode;
 
     lang: 'en' | 'zh';
-    timezone: string;
     t: (key: any) => string;
 }
 
@@ -45,162 +43,107 @@ export const SubscriptionTableView: React.FC<SubscriptionTableViewProps> = ({
     onDelete,
     renderDateBadge,
     lang,
-    timezone,
     t
 }) => {
-    const renderStatusBadge = (status: 'active' | 'cancelled') => {
-        if (status === 'cancelled') {
-            return <span className="rounded-md bg-[var(--alert-coral-soft)] px-2 py-1 text-xs font-medium text-[var(--alert-coral)]">{t('cancelled')}</span>
-        }
-        return <span className="rounded-md bg-[var(--rail-teal-soft)] px-2 py-1 text-xs font-medium text-[var(--rail-teal-ink)]">{t('active')}</span>
-    };
-
-    const renderSortHeader = (key: string, label: string) => (
-        <th
-            aria-sort={sortConfig.key === key ? (sortConfig.direction === 'asc' ? 'ascending' : 'descending') : 'none'}
-            className="p-0 text-xs font-semibold text-gray-500 dark:text-gray-300 uppercase tracking-wider whitespace-nowrap"
-        >
-            <button type="button" onClick={() => onSort(key)} className="group flex w-full items-center gap-1 px-5 py-4 hover:bg-gray-100 dark:hover:bg-slate-600 transition-colors select-none">
-                {label}
-                {sortConfig.key === key ? (
-                    sortConfig.direction === 'asc' ? <ArrowUp size={14} className="text-primary-600" /> : <ArrowDown size={14} className="text-primary-600" />
-                ) : (
-                    <ArrowUpDown size={14} className="text-gray-300 group-hover:text-gray-500" />
-                )}
-            </button>
-        </th>
-    );
+    const [expandedId, setExpandedId] = React.useState<string | null>(null);
+    const columns = [
+        ['name', t('service')],
+        ['category', t('category')],
+        ['paymentMethod', t('payment')],
+        ['nextBillingDate', t('next_bill')],
+        ['price', t('cost')],
+    ];
+    const selectAll = lang === 'zh' ? '全选' : 'Select all';
+    const orderLabel = sortConfig.direction === 'asc'
+        ? (lang === 'zh' ? '改为降序' : 'Sort descending')
+        : (lang === 'zh' ? '改为升序' : 'Sort ascending');
 
     return (
-        <div className="statement-card relative z-0 overflow-hidden">
-            <div className="overflow-x-auto">
-                <table className="ledger-table w-full text-left align-middle">
-                    <thead>
-                        <tr className="border-b border-[var(--line)] bg-[var(--surface-soft)]">
-                            <th className="px-5 py-4 w-12">
-                                <div className="flex items-center">
-                                    <input
-                                        type="checkbox"
-                                        aria-label={lang === 'zh' ? '全选' : 'Select all'}
-                                        className="w-4 h-4 text-primary-600 rounded border-gray-300 focus:ring-primary-500 dark:bg-slate-800 dark:border-gray-600 cursor-pointer"
-                                        checked={selectedIds.size === subscriptions.length && subscriptions.length > 0}
-                                        onChange={onSelectAll}
-                                    />
+        <table className="ledger-table">
+            <thead>
+                <tr>
+                    <th className="ledger-select">
+                        <label>
+                            <input type="checkbox" aria-label={selectAll} onChange={onSelectAll}
+                                checked={selectedIds.size === subscriptions.length && subscriptions.length > 0} />
+                            <span className="ledger-mobile">{selectAll}</span>
+                        </label>
+                    </th>
+                    {columns.map(([key, label]) => (
+                        <th key={key} scope="col" className={`ledger-${key} ledger-desktop`}
+                            aria-sort={sortConfig.key === key ? (sortConfig.direction === 'asc' ? 'ascending' : 'descending') : 'none'}>
+                            <button type="button" onClick={() => onSort(key)}>
+                                {label}
+                                {sortConfig.key !== key ? <ArrowUpDown size={13} /> :
+                                    sortConfig.direction === 'asc' ? <ArrowUp size={13} /> : <ArrowDown size={13} />}
+                            </button>
+                        </th>
+                    ))}
+                    <th scope="col" className="ledger-actions ledger-desktop">{t('actions')}</th>
+                    <th className="ledger-mobile ledger-sort">
+                        <select aria-label={lang === 'zh' ? '排序' : 'Sort by'} value={sortConfig.key || ''}
+                            onChange={e => onSort(e.target.value)}>
+                            <option disabled value="">{lang === 'zh' ? '排序' : 'Sort by'}</option>
+                            {columns.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+                        </select>
+                        <button type="button" disabled={!sortConfig.key} aria-label={orderLabel}
+                            onClick={() => sortConfig.key && onSort(sortConfig.key)}>
+                            {sortConfig.direction === 'asc' ? <ArrowUp size={16} /> : <ArrowDown size={16} />}
+                        </button>
+                    </th>
+                </tr>
+            </thead>
+            <tbody>
+                {subscriptions.map((sub, index) => {
+                    const amount = formatCurrency(sub.price, sub.currency);
+                    return (
+                        <tr data-wide={amount.length > 9} key={sub.id} data-selected={selectedIds.has(sub.id)} data-expanded={expandedId === sub.id}>
+                            <td className="ledger-select">
+                                <label>
+                                    <input type="checkbox" checked={selectedIds.has(sub.id)}
+                                        aria-label={`${lang === 'zh' ? '选择' : 'Select'} ${sub.name}`}
+                                        onChange={() => onSelectOne(sub.id)} />
+                                </label>
+                            </td>
+                            <td className="ledger-name">
+                                <button type="button" className="service-name-button" onClick={() => (onView || onEdit)(sub)}
+                                    aria-label={`${t('view_details')} ${sub.name}`}>
+                                    {sub.iconUrl ? <ServiceAvatar sub={sub} /> :
+                                        <span className="ledger-number" aria-hidden="true">{String(index + 1).padStart(2, '0')}</span>}
+                                    <span>{sub.name}</span>
+                                </button>
+                            </td>
+                            <td className="ledger-desktop">{displayCategoryLabel(sub.category || '-', lang)}</td>
+                            <td className="ledger-desktop">{displayPaymentMethodLabel(sub.paymentMethod || 'Credit Card', lang)}</td>
+                            <td className="ledger-nextBillingDate">
+                                {sub.status === 'cancelled' ? t('cancelled') : renderDateBadge(sub.nextBillingDate, sub)}
+                            </td>
+                            <td className="ledger-price">
+                                <strong>{amount}</strong>
+                                <span>{displayFrequencyLabel(sub.frequency, lang)}</span>
+                            </td>
+                            <td className="ledger-actions">
+                                <button className="ledger-mobile" aria-label={`${t('actions')} · ${sub.name}`}
+                                    aria-expanded={expandedId === sub.id}
+                                    onClick={() => setExpandedId(expandedId === sub.id ? null : sub.id)}>
+                                    <MoreHorizontal size={19} />
+                                </button>
+                                <div>
+                                    <button aria-label={t('edit_subscription')} title={t('edit_subscription')} onClick={() => onEdit(sub)}>
+                                        <Edit2 size={16} />
+                                    </button>
+                                    <button aria-label={t('duplicate')} title={t('duplicate')} onClick={() => onDuplicate(sub)}>
+                                        <Copy size={16} />
+                                    </button>
+                                    <button className="danger-control" aria-label={t('remove')} title={t('remove')} onClick={() => onDelete(sub.id)}>
+                                        <Trash2 size={16} />
+                                    </button>
                                 </div>
-                            </th>
-                            {renderSortHeader('name', t('service'))}
-                            {renderSortHeader('category', t('category'))}
-                            <th className="px-5 py-4 text-xs font-semibold text-gray-500 dark:text-gray-300 uppercase tracking-wider whitespace-nowrap">{t('status')}</th>
-                            {renderSortHeader('price', t('cost'))}
-                            <th className="px-5 py-4 text-xs font-semibold text-gray-500 dark:text-gray-300 uppercase tracking-wider whitespace-nowrap">{t('frequency')}</th>
-                            {renderSortHeader('paymentMethod', t('payment'))}
-                            {renderSortHeader('nextBillingDate', t('next_bill'))}
-                            <th className="px-5 py-4 text-xs font-semibold text-gray-500 dark:text-gray-300 uppercase tracking-wider text-left whitespace-nowrap">{t('actions')}</th>
+                            </td>
                         </tr>
-                    </thead>
-                    <tbody className="divide-y divide-gray-100 dark:divide-gray-700">
-                        {subscriptions.map((sub) => (
-                            <tr
-                                key={sub.id}
-                                data-status={sub.status}
-                                className={`transition-colors hover:bg-[var(--surface-soft)] ${selectedIds.has(sub.id) ? 'bg-[var(--rail-teal-soft)]' : ''}`}
-                            >
-                                <td className="px-5 py-4">
-                                    <div className="flex items-center">
-                                        <input
-                                            type="checkbox"
-                                            aria-label={`${lang === 'zh' ? '选择' : 'Select'} ${sub.name}`}
-                                            className="w-4 h-4 text-primary-600 rounded border-gray-300 focus:ring-primary-500 dark:bg-slate-800 dark:border-gray-600 cursor-pointer"
-                                            checked={selectedIds.has(sub.id)}
-                                            onChange={() => onSelectOne(sub.id)}
-                                        />
-                                    </div>
-                                </td>
-                                <td className="px-5 py-4 whitespace-nowrap">
-                                    <div className="flex items-center space-x-3">
-                                        <ServiceAvatar sub={sub} />
-
-                                        <div>
-                                            <button type="button" className="service-name-button" onClick={() => (onView || onEdit)(sub)} aria-label={`${t('view_details')} ${sub.name}`}>{sub.name}</button>
-                                            <p className="mt-1 text-xs text-[var(--muted)]">{t(sub.notificationsEnabled ? 'reminder_on' : 'reminder_off')} · {t('billing_reminder')}</p>
-                                        </div>
-                                    </div>
-                                </td>
-                                <td className="px-5 py-4 text-sm text-gray-700 dark:text-gray-300 whitespace-nowrap">
-                                    <div className="flex items-center gap-2">
-                                        <CategoryGlyph category={sub.category || '-'} containerSize={20} size={12} />
-                                        <span className="truncate">{displayCategoryLabel(sub.category || '-', lang)}</span>
-                                    </div>
-                                </td>
-                                <td className="px-5 py-4 whitespace-nowrap">
-                                    {renderStatusBadge(sub.status)}
-                                </td>
-                                <td className="px-5 py-4">
-                                    <SubscriptionCostStack
-                                        subscription={sub}
-                                        timezone={timezone}
-                                        size="table"
-                                        periodsLabel={t('lifetime_periods')}
-                                        estimateLabel={t('lifetime_estimate')}
-                                    />
-                                </td>
-                                <td className="px-5 py-4 whitespace-nowrap">
-                                    <span className={`inline-flex items-center rounded-md px-2.5 py-0.5 text-xs font-medium ${sub.frequency === Frequency.MONTHLY ? 'bg-[var(--rail-teal-soft)] text-[var(--rail-teal-ink)]' :
-                                            sub.frequency === Frequency.YEARLY ? 'bg-[var(--due-amber-soft)] text-[var(--due-amber)]' :
-                                                'bg-[var(--surface-soft)] text-[var(--ink-soft)]'
-                                        }`}>
-                                        {displayFrequencyLabel(sub.frequency, lang)}
-                                    </span>
-                                </td>
-                                <td className="px-5 py-4 text-sm text-gray-500 dark:text-gray-400 whitespace-nowrap">
-                                    <div className="flex items-center gap-2">
-                                        <PaymentGlyph method={sub.paymentMethod || 'Credit Card'} containerSize={20} size={12} />
-                                        <span className="truncate">{displayPaymentMethodLabel(sub.paymentMethod || 'Credit Card', lang)}</span>
-                                    </div>
-                                </td>
-                                <td className="px-5 py-4 text-sm text-gray-500 dark:text-gray-400 whitespace-nowrap">
-                                    {renderDateBadge(sub.nextBillingDate, sub)}
-                                </td>
-                                <td className="px-5 py-4 text-left whitespace-nowrap">
-                                    <div className="flex items-center justify-start space-x-1">
-                                        <button
-                                            aria-label={t('edit_subscription')}
-                                            onClick={(e) => { e.stopPropagation(); onEdit(sub); }}
-                                            className="p-2 text-gray-400 hover:text-primary-600 hover:bg-primary-50 dark:hover:bg-slate-600 rounded-lg transition"
-                                            title={t('edit_subscription')}
-                                        >
-                                            <Edit2 size={16} />
-                                        </button>
-                                        <button
-                                            aria-label={t('duplicate')}
-                                            onClick={(e) => { e.stopPropagation(); onDuplicate(sub); }}
-                                            className="p-2 text-gray-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-slate-600 rounded-lg transition"
-                                            title={t('duplicate')}
-                                        >
-                                            <Copy size={16} />
-                                        </button>
-                                        <button
-                                            aria-label={t('remove')}
-                                            onClick={(e) => { e.stopPropagation(); onDelete(sub.id); }}
-                                            className="p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition"
-                                            title={t('remove')}
-                                        >
-                                            <Trash2 size={16} />
-                                        </button>
-                                    </div>
-                                </td>
-                            </tr>
-                        ))}
-                        {subscriptions.length === 0 && (
-                            <tr>
-                                <td colSpan={9} className="px-5 py-8 text-center text-gray-500 dark:text-gray-400">
-                                    {t('no_subscriptions')}
-                                </td>
-                            </tr>
-                        )}
-                    </tbody>
-                </table>
-            </div>
-        </div>
+                    );
+                })}
+            </tbody>
+        </table>
     );
 };

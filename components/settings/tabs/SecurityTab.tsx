@@ -39,7 +39,7 @@ const SecurityTab: React.FC<Props> = ({
   verifyTwoFactor,
 }) => {
   return (
-    <div className="settings-bento-grid settings-security">
+    <div className="settings-sections settings-security">
       <section className="settings-card">
         <h3 className="text-lg font-bold text-gray-800 dark:text-white mb-4">{t('change_password')}</h3>
         <div className="space-y-4">

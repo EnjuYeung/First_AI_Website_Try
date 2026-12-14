@@ -52,9 +52,8 @@ const Settings: React.FC<Props> = ({ settings, onUpdateSettings, onApplyRemoteSe
       {toastMessage && <Toast message={toastMessage} onClose={() => setToastMessage(null)} />}
 
       <header>
-        <div className="eyebrow mb-3">Subm / {t('settings')}</div>
+        <div className="eyebrow mb-3">04 / SETTINGS</div>
         <h1 className="page-title">{t('settings')}</h1>
-        <p className="page-copy mt-3 text-sm">{t('settings_copy')}</p>
       </header>
 
       <div className="settings-workspace">

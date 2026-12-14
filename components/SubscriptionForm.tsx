@@ -301,7 +301,6 @@ const SubscriptionForm: React.FC<Props> = ({
             <h2 id="subscription-form-title">
               {initialData ? t('edit_subscription') : t('add_subscription')}
             </h2>
-            <p>{t('core_details')}</p>
           </div>
           <button
             type="button"

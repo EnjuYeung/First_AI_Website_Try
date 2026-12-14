@@ -1,6 +1,6 @@
 import { pickEditableSettings } from './shared/settingsOwnership.js';
 import React, { Suspense, lazy, useEffect, useState } from 'react';
-import { Home, CreditCard, BarChart3, Settings as SettingsIcon, LogOut, CheckCircle, AlertTriangle } from 'lucide-react';
+import { LogOut, CheckCircle, AlertTriangle } from 'lucide-react';
 import { AppSettings, SettingsUpdate, Subscription, SubscriptionEdit } from './types';
 import { RevisionConflictError } from './services/storageService';
 import { getT } from './services/i18n';
@@ -146,10 +146,10 @@ const App: React.FC = () => {
 
   // Nav Configuration
   const navTabs = [
-    { id: 'dashboard', icon: Home, label: t('dashboard') },
-    { id: 'list', icon: CreditCard, label: t('subscriptions') },
-    { id: 'spending', icon: BarChart3, label: t('spending') },
-    { id: 'settings', icon: SettingsIcon, label: t('settings') },
+    { id: 'dashboard', label: t('dashboard') },
+    { id: 'list', label: language === 'zh' ? '订阅' : t('subscriptions') },
+    { id: 'spending', label: language === 'zh' ? '统计' : t('spending') },
+    { id: 'settings', label: t('settings') },
   ] as const;
 
 

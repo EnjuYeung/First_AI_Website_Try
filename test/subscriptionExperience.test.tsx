@@ -209,3 +209,27 @@ it('supports arrow-key filter selection and returns focus on Escape', () => {
   expect(screen.queryByRole('listbox')).toBeNull();
   expect(document.activeElement).toBe(trigger);
 });
+
+it('opens a compact list first on phones and sorts by per-bill cost', () => {
+  vi.stubGlobal('innerWidth', 375);
+  render(
+    <SubscriptionList
+      subscriptions={[sub, { ...sub, id: 'cloud', name: 'Cloud', price: 1 }]}
+      notifications={[]}
+      onView={vi.fn()}
+      onEdit={vi.fn()}
+      onDelete={vi.fn()}
+      onDuplicate={vi.fn()}
+      onBatchDelete={vi.fn()}
+      lang="en"
+      exchangeRates={{ USD: 1 }}
+      timezone="UTC"
+    />
+  );
+  const services = () => screen.getAllByRole('button', { name: /^View Details / }).map(b => b.textContent);
+  expect(services()[0]).toContain('Music');
+  fireEvent.change(screen.getByRole('combobox', { name: 'Sort by' }), { target: { value: 'price' } });
+  expect(services()[0]).toContain('Cloud');
+  fireEvent.click(screen.getByRole('button', { name: 'Sort descending' }));
+  expect(services()[0]).toContain('Music');
+});

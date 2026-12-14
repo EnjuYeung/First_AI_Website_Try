@@ -26,12 +26,12 @@ const readTheme = (): ClientPreferences['theme'] => {
 };
 
 const readColorTheme = (): ClientPreferences['colorTheme'] => {
-  if (typeof window === 'undefined') return 'default';
+  if (typeof window === 'undefined') return 'orange';
   try {
     const value = window.localStorage.getItem(COLOR_THEME_KEY);
-    return value === 'blue' || value === 'violet' || value === 'rose' ? value : 'default';
+    return value === 'default' || value === 'blue' || value === 'violet' || value === 'rose' ? value : 'orange';
   } catch {
-    return 'default';
+    return 'orange';
   }
 };
 

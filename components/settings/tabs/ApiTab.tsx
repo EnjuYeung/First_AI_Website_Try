@@ -23,7 +23,7 @@ const ApiTab: React.FC<Props> = ({
   handleSaveExchangeApiKey,
 }) => {
   return (
-    <div className="settings-bento-grid">
+    <div className="settings-sections">
       <section className="settings-card settings-card-wide">
         <h3 className="text-lg font-bold text-gray-800 dark:text-white mb-2">ExchangeRate-API</h3>
         <p className="text-sm text-gray-500 dark:text-gray-400">

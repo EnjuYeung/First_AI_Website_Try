@@ -32,7 +32,7 @@ const CurrencyTab: React.FC<Props> = ({
         <div className="settings-card">
           <div className="flex justify-between items-center mb-4">
             <div className="flex items-center gap-2">
-              <RefreshCw size={18} className="text-blue-500" />
+              <RefreshCw size={18} className="text-[var(--rail-teal-ink)]" />
               <h3 className="font-bold text-gray-800 dark:text-white text-sm">
                 {t('realtime_rates')} ({t('base_usd')})
               </h3>
@@ -40,7 +40,7 @@ const CurrencyTab: React.FC<Props> = ({
             <button
               onClick={handleManualUpdateRates}
               disabled={isUpdatingRates}
-              className="p-2 bg-white dark:bg-slate-600 text-gray-500 hover:text-primary-600 hover:bg-gray-100 dark:hover:bg-slate-500 rounded-lg transition-all shadow-sm disabled:opacity-50"
+              className="icon-control"
               title={t('refresh_rates')}
               aria-label={t('refresh_rates')}
             >
@@ -54,7 +54,7 @@ const CurrencyTab: React.FC<Props> = ({
               .map((c) => (
                 <div
                   key={c.code}
-                  className="flex items-center justify-between p-3 mac-surface-soft rounded-lg border border-gray-100 dark:border-gray-600"
+                  className="flex items-center justify-between py-3 border-b border-[var(--line)]"
                 >
                   <div className="flex flex-col">
                     <span className="text-sm font-bold text-gray-800 dark:text-white">{c.code}</span>
@@ -140,7 +140,7 @@ const CurrencyTab: React.FC<Props> = ({
               {settings.customCurrencies.map((c) => (
                 <div
                   key={c.code}
-                  className="group flex items-center gap-2 pl-3 pr-2 py-1.5 bg-gray-50 hover:bg-white dark:bg-slate-700/50 dark:hover:bg-slate-700 border border-gray-200 hover:border-primary-200 dark:border-gray-600 dark:hover:border-primary-500/50 rounded-lg transition-all shadow-sm hover:shadow-md"
+                  className="group flex items-center gap-2 pl-3 pr-2 py-1.5 bg-gray-50 hover:bg-white dark:bg-slate-700/50 dark:hover:bg-slate-700 border border-gray-200 hover:border-primary-200 dark:border-gray-600 dark:hover:border-primary-500/50 rounded-lg transition-colors"
                 >
                   <span className="text-sm font-bold text-gray-800 dark:text-white leading-none">{c.code}</span>
                   {c.code !== 'USD' && (

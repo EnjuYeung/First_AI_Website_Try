@@ -1,5 +1,4 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { CalendarRange } from 'lucide-react';
 import { ServerClock, Subscription } from '../types';
 import { formatCurrency } from '../services/currency';
 import { daysUntilYMD, formatLocalYMD } from '../services/dateUtils';
@@ -128,35 +127,20 @@ const RenewalRail: React.FC<Props> = ({ events, monthlyTotal, lang, timeZone, se
 
   return (
     <section className="renewal-rail-card" aria-labelledby="renewal-rail-title">
-      <div className="flex flex-col gap-5 border-b px-5 py-5 sm:flex-row sm:items-end sm:justify-between sm:px-7" style={{ borderColor: 'var(--line)' }}>
-        <div>
-          <div className="eyebrow mb-2 flex items-center gap-2">
-            <CalendarRange size={14} aria-hidden="true" />
-            {t('renewal_rail')}
-          </div>
-          <h2 id="renewal-rail-title" className="font-display text-2xl font-semibold tracking-[-0.04em] text-[var(--ink)] sm:text-3xl">
-            {t('renewal_rail_title')}
-          </h2>
-          <p className="page-copy mt-2 text-sm">{t('renewal_rail_copy')}</p>
-        </div>
-
-        <div className="sm:text-right">
-          <div className="text-xs font-medium text-[var(--muted)]">{t('expected_this_month')}</div>
-          <div className="data-value mt-1 text-2xl font-medium sm:text-3xl">
-            {formatCurrency(monthlyTotal, 'USD')}
-          </div>
-        </div>
-      </div>
+      <header className="section-heading">
+        <h2 id="renewal-rail-title">{t('renewal_rail_title')}</h2>
+        <span className="unit-label">{t('expected_this_month')} · {formatCurrency(monthlyTotal, 'USD')}</span>
+      </header>
 
       <div className="overflow-x-auto">
         <div className="rail-canvas" role="group" aria-label={`${monthLabel}: ${events.length} ${t('planned_charges')}`}>
           <div className="rail-legend">
-            <span className="flex items-center gap-1.5 text-[var(--rail-teal)]"><i className="status-dot" />{t('paid')}</span>
+            <span className="flex items-center gap-1.5 text-[var(--ink)]"><i className="status-dot" />{t('paid')}</span>
             <span className="flex items-center gap-1.5 text-[var(--due-amber)]"><i className="status-dot" />{t('pending')}</span>
           </div>
 
           <div className="rail-track">
-            {groups.map((group, index) => {
+            {groups.map((group) => {
               const first = group.events[0];
               const hasMultipleEvents = group.events.length > 1;
               const isPopoverOpen = openGroupDay === group.day;
@@ -182,7 +166,6 @@ const RenewalRail: React.FC<Props> = ({ events, monthlyTotal, lang, timeZone, se
                   title={title}
                   style={{
                     left: `${railPositionForDay(group.day, daysInMonth)}%`,
-                    '--rail-delay': `${140 + index * 65}ms`,
                     '--rail-label-bottom': `${28 + group.lane * 72}px`,
                   } as React.CSSProperties}
                 >

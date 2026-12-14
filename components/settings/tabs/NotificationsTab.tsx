@@ -164,7 +164,7 @@ const NotificationsTab: React.FC<Props> = ({
   });
 
   return (
-    <div className="settings-bento-grid">
+    <div className="settings-sections">
       <section className="settings-card settings-card-wide">
         <div className="mb-4">
           <h3 className="text-lg font-bold text-[var(--ink)]">{t('channels')}</h3>
